@@ -16,7 +16,7 @@ It's a static site with no server and no build step, so it can be hosted free on
 ## Hosting on GitHub Pages (free)
 
 1. Create a new public repository on GitHub, e.g. `morshu-mixer`.
-2. Upload everything in this folder. The site needs `index.html`, `overlay.html`, `css/`, `js/`, `assets/` and `.nojekyll`. `tools/` and `tests/` are optional.
+2. Upload everything in this folder. The site needs `index.html`, `overlay.html`, `favicon.png`, `css/`, `js/`, `assets/` and `.nojekyll`. `tools/` and `tests/` are optional.
 3. Open the repo's **Settings → Pages**, set **Source** to "Deploy from a branch", choose the `main` branch and the `/ (root)` folder, then Save.
 4. After a minute your setup page is live at `https://<your-username>.github.io/morshu-mixer/`.
 
