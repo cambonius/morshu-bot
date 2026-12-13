@@ -47,6 +47,7 @@ export class Speaker {
   }
 
   skip() {
+    if (this.currentItem) this.currentItem.cancelled = true; // in case its audio has not started yet
     this.voice.stop();
   }
 
@@ -62,7 +63,9 @@ export class Speaker {
       while (this.queue.length) {
         const item = this.queue.shift();
         this.onStatus({ queued: this.queue.length, speaking: item.text });
+        this.currentItem = item;
         await this.speak(item);
+        this.currentItem = null;
         this.onStatus({ queued: this.queue.length, speaking: null });
         if (this.queue.length) await sleep(this.cfg.voice.gapMs);
       }
@@ -94,10 +97,16 @@ export class Speaker {
       this.onAudioBlocked(false);
     }
 
+    if (item.cancelled) return;
     this.stage.setActive(true);
     this.stage.showCaption(item.caption ?? item.text);
     // let the "enter" transition get going before he starts talking
     await sleep(Math.min(250, this.cfg.morshu.transition.duration * 0.5));
+    if (item.cancelled) {
+      this.stage.hideCaption();
+      this.stage.setActive(false);
+      return;
+    }
 
     const playback = this.voice.play(rendered);
     this.playing = playback;

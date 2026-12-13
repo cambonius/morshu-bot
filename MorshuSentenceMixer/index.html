@@ -15,7 +15,6 @@
   <img class="logo" src="assets/frames/35.png" alt="">
   <div>
     <h1>Morshu Sentence Mixer</h1>
-    <p class="tagline">Chat and alerts, sentence-mixed from Morshu's two famous lines. It's yours, my friend.</p>
   </div>
 </header>
 
@@ -39,7 +38,6 @@
         </div>
         <label class="field"><span>Channel name</span>
           <input type="text" data-bind="twitch.channel" placeholder="yourchannel" autocomplete="off" spellcheck="false">
-          <small>That's all chat, subs, gift subs, raids and bits need. No login required.</small>
         </label>
         <details class="sub">
           <summary>Optional: log in for follows, goals, hype trains &amp; charity donations</summary>
@@ -72,7 +70,6 @@
         </label>
         <label class="field"><span>Your channel</span>
           <input type="text" data-bind="youtube.channel" placeholder="@yourhandle or UC... channel ID" spellcheck="false">
-          <small>Morshu finds your live stream automatically when you go live.</small>
         </label>
         <label class="field"><span>Live video link (optional)</span>
           <input type="text" data-bind="youtube.video" placeholder="https://youtube.com/live/..." spellcheck="false">
@@ -457,13 +454,12 @@
   <!-- ================= PREVIEW ================= -->
   <aside class="preview-col">
     <div class="preview-card">
-      <div class="preview-frame checker" id="preview"></div>
+      <div class="preview-frame" id="preview"></div>
       <div class="now" id="now-saying" aria-live="polite"></div>
-      <button type="button" class="btn primary big" id="test-btn">▶ Test Current Settings</button>
+      <button type="button" class="btn primary big" id="test-btn">Test Current Settings</button>
       <div class="row">
-        <input type="text" id="say-text" placeholder="Type anything for Morshu to say…" aria-label="Custom test text">
-        <button type="button" class="btn" id="say-btn">Say</button>
-        <button type="button" class="btn ghost" id="stop-btn" title="Stop talking">■</button>
+        <input type="text" id="say-text" placeholder="Type anything for Morshu to say…" aria-label="Type anything for Morshu to say. He says it when you stop typing.">
+        <button type="button" class="btn ghost" id="stop-btn" title="Stop talking">Stop</button>
       </div>
       <div class="row">
         <select id="sim-type" aria-label="Simulated event">

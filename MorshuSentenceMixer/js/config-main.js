@@ -519,6 +519,7 @@ async function initPreview() {
 
 function sayTest(text) {
   if (!overlay?.voice.wav) { toast('Morshu is still loading…'); return; }
+  clearTimeout(sayTimer); // a deliberate test replaces text still waiting to be spoken
   overlay.voice.unlock();
   const final = overlay.router.finalize(text);
   if (final) overlay.speaker.sayNow({ text: final, kind: 'test' });
@@ -531,9 +532,24 @@ $('#test-btn').addEventListener('click', () => {
   const text = formatTemplate(tpl, { user: 'Link', message: line, platform: 'Twitch' });
   sayTest(text);
 });
-$('#say-btn').addEventListener('click', () => sayTest($('#say-text').value));
-$('#say-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') sayTest($('#say-text').value); });
-$('#stop-btn').addEventListener('click', () => overlay?.speaker.clear());
+
+// The text box speaks by itself once you stop typing (Enter says it right away, or again).
+const SAY_DELAY_MS = 900;
+const sayBox = $('#say-text');
+let sayTimer = 0;
+function sayBoxText() {
+  clearTimeout(sayTimer);
+  if (sayBox.value.trim()) sayTest(sayBox.value);
+}
+sayBox.addEventListener('input', () => {
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(sayBoxText, SAY_DELAY_MS);
+});
+sayBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) sayBoxText(); });
+$('#stop-btn').addEventListener('click', () => {
+  clearTimeout(sayTimer);
+  overlay?.speaker.clear();
+});
 
 function simulatedEvent(kind) {
   const P = 'Twitch';

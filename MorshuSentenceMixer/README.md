@@ -69,7 +69,7 @@ YouTube Super Chats and Twitch charity donations arrive through those platform c
 - **Filters:** links become "link" (configurable), Twitch emotes are removed, bot accounts and `!commands` are ignored, there's a list of words to drop (for 7TV/BTTV emote names), and censored words become Morshu's "mmm".
 - **Look:** transparent, solid-color or image background (Morshu's effects never touch it); size, position and mirroring; separate **idle** and **active** states (brightness, size, X/Y movement, opacity); transition time and easing; an optional hop; and the **Jump into frame** preset (idle 25% darker, active at normal brightness, 4% bigger, with a quick hop up and back down). Optional captions too.
 - **Voice:** speed from 0.01× to 2× (slider in 0.1 steps plus a number box that takes two decimals), either keeping Morshu's pitch (WSOLA time-stretch) or tape-style; volume, pause lengths, maximum message length, queue size, and alerts-before-chat.
-- **Test Current Settings:** plays the chat template with Morshu's signature lines, alternating between the two. There are also a free-text **Say** box and simulated events for every alert type.
+- **Test Current Settings:** plays the chat template with Morshu's signature lines, alternating between the two. There's also a text box (Morshu says what you type once you stop typing) and simulated events for every alert type.
 
 ## How the sentence mixing works
 
