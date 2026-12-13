@@ -1,6 +1,6 @@
 // Settings schema, defaults, and link encoding.
 
-export const CONFIG_VERSION = 2;
+export const CONFIG_VERSION = 3;
 
 export const SIGNATURE_LINES = [
   "Lamp oil? Rope? Bombs? You want it? It's yours my friend, as long as you have enough rubies.",
@@ -69,7 +69,7 @@ export function defaultConfig() {
         who: 'everyone', // everyone | subs | vips | mods
         firstTimeOnly: false,
       },
-      follow: { enabled: true, template: 'Thanks for the follow, {user}! You want it? It\'s yours my friend.' },
+      follow: { enabled: true, template: 'Thanks for the follow, {user}!' },
       donation: { enabled: true, template: '{user} donated {amount}! {message}', minAmount: 0, readMessage: true },
       cheer: { enabled: true, template: '{user} cheered {amount} bits! {message}', minAmount: 1, readMessage: true },
       sub: {
@@ -114,23 +114,23 @@ export function mergeConfig(base, saved) {
   return out;
 }
 
-// Endings dropped from the default messages in version 2: [event, template, old ending]
-const V1_ENDINGS = [
-  ['sub', 'communityTemplate', ' Mmm, richer.'],
-  ['raid', 'template', ' Welcome, my friends.'],
-  ['goal', 'hypeBegin', ' Choo choo!'],
-  ['goal', 'hypeEnd', ' Thank you, my friends!'],
+// Endings dropped from the default messages: [settings version, event, template, old ending]
+const OLD_ENDINGS = [
+  [2, 'sub', 'communityTemplate', ' Mmm, richer.'],
+  [2, 'raid', 'template', ' Welcome, my friends.'],
+  [2, 'goal', 'hypeBegin', ' Choo choo!'],
+  [2, 'goal', 'hypeEnd', ' Thank you, my friends!'],
+  [3, 'follow', 'template', " You want it? It's yours my friend."],
 ];
 
 export function normalizeConfig(saved) {
   const defaults = defaultConfig();
   const cfg = mergeConfig(defaults, saved);
-  if (!(saved?.v >= 2)) {
-    // Saved settings contain the old defaults; update the ones that were never edited.
-    for (const [event, key, ending] of V1_ENDINGS) {
-      const now = defaults.events[event][key];
-      if (cfg.events[event][key] === now + ending) cfg.events[event] = { ...cfg.events[event], [key]: now };
-    }
+  // Saved settings contain the old defaults; update the ones that were never edited.
+  for (const [version, event, key, ending] of OLD_ENDINGS) {
+    if (saved?.v >= version) continue;
+    const now = defaults.events[event][key];
+    if (cfg.events[event][key] === now + ending) cfg.events[event] = { ...cfg.events[event], [key]: now };
   }
   cfg.v = CONFIG_VERSION;
   if (!Array.isArray(cfg.custom)) cfg.custom = [];

@@ -152,16 +152,21 @@ await test('variables are marked for the delay, but never in visible text', () =
 await test('old default messages are updated once, edited ones are kept', () => {
   const old = defaultConfig();
   old.v = 1;
+  old.events.follow.template = "Thanks for the follow, {user}! You want it? It's yours my friend.";
   old.events.sub.communityTemplate += ' Mmm, richer.';
   old.events.raid.template += ' Welcome, my friends.';
   old.events.goal.hypeBegin += ' Choo choo!';
   old.events.goal.hypeEnd = 'All aboard! Thank you, my friends!';
   const c = normalizeConfig(JSON.parse(JSON.stringify(old)));
+  assert.equal(c.events.follow.template, 'Thanks for the follow, {user}!');
   assert.equal(c.events.sub.communityTemplate, '{user} gifted {count} subs to the community!');
   assert.equal(c.events.raid.template, '{user} is raiding with {viewers} viewers!');
   assert.equal(c.events.goal.hypeBegin, 'A hype train has started!');
   assert.equal(defaultConfig().events.goal.hypeEnd, 'The hype train ended at level {level}.');
   assert.equal(c.events.goal.hypeEnd, 'All aboard! Thank you, my friends!');
+  const v2 = normalizeConfig({ ...old, v: 2 }); // saved after the first round of changes
+  assert.equal(v2.events.follow.template, 'Thanks for the follow, {user}!');
+  assert.equal(v2.events.raid.template, old.events.raid.template);
   c.events.goal.hypeBegin += ' Choo choo!'; // typed back in on purpose
   assert.equal(normalizeConfig(c).events.goal.hypeBegin, 'A hype train has started! Choo choo!');
 });
