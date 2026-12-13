@@ -1,0 +1,65 @@
+/* Stage rendering, shared by overlay.html and the setup page preview. */
+.mx-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.mx-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center center;
+  overflow: hidden;
+}
+
+.mx-bg {
+  position: absolute;
+  inset: 0;
+}
+
+.mx-morshu {
+  position: absolute;
+  will-change: transform, filter, opacity;
+}
+
+.mx-hop.hopping {
+  animation: mx-hop var(--hop-duration, 380ms) both;
+}
+
+@keyframes mx-hop {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  42% { transform: translateY(var(--hop-height, -16px)); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  100% { transform: translateY(0); }
+}
+
+.mx-sprite {
+  display: block;
+}
+
+.mx-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 0 4%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mx-caption[data-position="bottom"] { bottom: 4%; }
+.mx-caption[data-position="top"] { top: 4%; }
+
+.mx-caption span {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.3em 0.65em;
+  border-radius: 0.45em;
+  font-family: "Trebuchet MS", system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-hop.hopping { animation-duration: 1ms; }
+}

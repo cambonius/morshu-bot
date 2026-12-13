@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Morshu Sentence Mixer</title>
+  <meta name="description" content="Make Morshu sentence-mix your Twitch and YouTube chat and alerts, as an OBS browser source.">
+  <link rel="icon" href="assets/frames/0.png">
+  <link rel="stylesheet" href="css/stage.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <img class="logo" src="assets/frames/35.png" alt="">
+  <div>
+    <h1>Morshu Sentence Mixer</h1>
+    <p class="tagline">Chat and alerts, sentence-mixed from Morshu's two famous lines. It's yours, my friend.</p>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ================= SETTINGS ================= -->
+  <section class="settings">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="connect" aria-selected="true">Connections</button>
+      <button role="tab" data-tab="events">Events</button>
+      <button role="tab" data-tab="custom">Custom messages</button>
+      <button role="tab" data-tab="look">Look &amp; effects</button>
+      <button role="tab" data-tab="voice">Voice &amp; speed</button>
+    </nav>
+
+    <!-- ---------- CONNECTIONS ---------- -->
+    <div class="panel" data-panel="connect">
+      <div class="card">
+        <div class="card-head">
+          <h2>Twitch</h2>
+          <label class="switch"><input type="checkbox" data-bind="twitch.enabled"><span>Enabled</span></label>
+        </div>
+        <label class="field"><span>Channel name</span>
+          <input type="text" data-bind="twitch.channel" placeholder="yourchannel" autocomplete="off" spellcheck="false">
+          <small>That's all chat, subs, gift subs, raids and bits need. No login required.</small>
+        </label>
+        <details class="sub">
+          <summary>Optional: log in for follows, goals, hype trains &amp; charity donations</summary>
+          <ol class="steps">
+            <li>Go to <a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener">dev.twitch.tv/console</a> and register an application (free). Category: "Broadcaster Suite". Client type: "Public".</li>
+            <li>Set its <b>OAuth Redirect URL</b> to exactly:
+              <div class="copyrow"><code id="redirect-url"></code><button type="button" class="btn small" data-copy="#redirect-url">Copy</button></div>
+            </li>
+            <li>Paste the app's Client ID here, then click Connect.</li>
+          </ol>
+          <label class="field"><span>Client ID</span>
+            <input type="text" data-bind="twitch.clientId" autocomplete="off" spellcheck="false" placeholder="abc123...">
+          </label>
+          <div class="row">
+            <button type="button" class="btn" id="twitch-connect">Connect Twitch</button>
+            <button type="button" class="btn ghost" id="twitch-disconnect" hidden>Disconnect</button>
+            <span class="status-text" id="twitch-auth-status"></span>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>YouTube</h2>
+          <label class="switch"><input type="checkbox" data-bind="youtube.enabled"><span>Enabled</span></label>
+        </div>
+        <label class="field"><span>YouTube Data API key</span>
+          <input type="password" data-bind="youtube.apiKey" autocomplete="off" spellcheck="false" placeholder="AIza...">
+          <small>Free: <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">enable YouTube Data API v3</a>, then Credentials → Create credentials → API key. Restrict it to the YouTube Data API.</small>
+        </label>
+        <label class="field"><span>Your channel</span>
+          <input type="text" data-bind="youtube.channel" placeholder="@yourhandle or UC... channel ID" spellcheck="false">
+          <small>Morshu finds your live stream automatically when you go live.</small>
+        </label>
+        <label class="field"><span>Live video link (optional)</span>
+          <input type="text" data-bind="youtube.video" placeholder="https://youtube.com/live/..." spellcheck="false">
+          <small>Only needed if auto-detection doesn't find your stream (e.g. unlisted streams).</small>
+        </label>
+        <label class="field range"><span>Chat check interval</span>
+          <input type="range" data-bind="youtube.pollSeconds" min="5" max="60" step="1" data-suffix=" s"><output></output>
+          <small id="yt-quota"></small>
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Donation services</h2></div>
+        <label class="switch"><input type="checkbox" data-bind="streamlabs.enabled"><span>Streamlabs</span></label>
+        <label class="field"><span>Streamlabs socket API token</span>
+          <input type="password" data-bind="streamlabs.token" autocomplete="off" spellcheck="false">
+          <small>Streamlabs dashboard → Settings → API Settings → API Tokens → "Your Socket API Token".</small>
+        </label>
+        <label class="switch"><input type="checkbox" data-bind="streamelements.enabled"><span>StreamElements</span></label>
+        <label class="field"><span>StreamElements JWT token</span>
+          <input type="password" data-bind="streamelements.token" autocomplete="off" spellcheck="false">
+          <small>StreamElements dashboard → your avatar → Channel settings → Show secrets → JWT Token.</small>
+        </label>
+        <p class="note">YouTube Super Chats and Twitch charity donations come in through the YouTube and Twitch connections above.</p>
+      </div>
+
+      <p class="note warn">Your tokens and keys are stored only in this browser and inside the link you generate. Nothing is sent to any server except Twitch, YouTube, Streamlabs and StreamElements themselves. <b>Treat the browser source link like a password.</b></p>
+    </div>
+
+    <!-- ---------- EVENTS ---------- -->
+    <div class="panel" data-panel="events" hidden>
+      <p class="note">Templates decide what Morshu says. Words in <code>{braces}</code> are filled in automatically. Leave a template empty to stay quiet for that event.</p>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Stream chat</h2>
+          <label class="switch"><input type="checkbox" data-bind="events.chat.enabled"><span>Enabled</span></label>
+        </div>
+        <label class="field"><span>Template</span>
+          <input type="text" data-bind="events.chat.template" spellcheck="false">
+          <small class="vars" data-vars="chat"></small>
+        </label>
+        <div class="grid2">
+          <label class="field"><span>Read which messages?</span>
+            <select data-bind="events.chat.mode">
+              <option value="all">Every message</option>
+              <option value="command">Only messages starting with a command</option>
+              <option value="reward">Only Twitch channel point redemptions</option>
+            </select>
+          </label>
+          <label class="field"><span>Who can make Morshu talk?</span>
+            <select data-bind="events.chat.who">
+              <option value="everyone">Everyone</option>
+              <option value="subs">Subscribers/members, VIPs and mods</option>
+              <option value="vips">VIPs and mods</option>
+              <option value="mods">Mods and broadcaster only</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" data-show-if="events.chat.mode=command"><span>Command</span>
+          <input type="text" data-bind="events.chat.command" spellcheck="false">
+          <small>Example: <code>!morshu lamp oil please</code> makes Morshu say "lamp oil please".</small>
+        </label>
+        <label class="field" data-show-if="events.chat.mode=reward"><span>Reward ID (optional)</span>
+          <input type="text" data-bind="events.chat.rewardId" spellcheck="false" placeholder="Leave empty for any reward that asks for text">
+          <small>Turn on "Run live connections" in the preview, redeem the reward once, and its ID appears in the event log.</small>
+        </label>
+        <label class="check"><input type="checkbox" data-bind="events.chat.firstTimeOnly"> <span>Only first-time chatters (Twitch)</span></label>
+        <div class="grid2">
+          <label class="field"><span>Global chat cooldown (seconds)</span>
+            <input type="number" min="0" max="600" step="1" data-bind="queue.chatCooldown">
+          </label>
+          <label class="field"><span>Per-user cooldown (seconds)</span>
+            <input type="number" min="0" max="3600" step="1" data-bind="queue.userCooldown">
+          </label>
+        </div>
+        <details class="sub">
+          <summary>Chat filters</summary>
+          <label class="check"><input type="checkbox" data-bind="filters.ignoreCommands"> <span>Ignore messages starting with "!" (bot commands)</span></label>
+          <label class="check"><input type="checkbox" data-bind="filters.stripEmotes"> <span>Remove Twitch emotes from messages</span></label>
+          <div class="grid2">
+            <label class="check"><input type="checkbox" data-bind="filters.stripUrls"> <span>Replace links with:</span></label>
+            <input type="text" data-bind="filters.urlReplacement" aria-label="Link replacement word">
+          </div>
+          <label class="field"><span>Ignored users (bots)</span>
+            <textarea rows="2" data-bind="filters.ignoreUsers" spellcheck="false"></textarea>
+          </label>
+          <label class="field"><span>Words to remove (e.g. 7TV/BTTV emote names)</span>
+            <textarea rows="2" data-bind="filters.blockWords" spellcheck="false" placeholder="KEKW, Pepega, catJAM"></textarea>
+          </label>
+          <div class="grid2">
+            <label class="field"><span>Words to censor</span>
+              <textarea rows="2" data-bind="filters.censorWords" spellcheck="false" placeholder="comma separated"></textarea>
+            </label>
+            <label class="field"><span>Replace censored words with</span>
+              <input type="text" data-bind="filters.censorReplacement">
+              <small>"mmm" uses Morshu's famous "mmmm".</small>
+            </label>
+          </div>
+          <label class="field"><span>Mod command to skip the current line</span>
+            <input type="text" data-bind="filters.skipCommand" spellcheck="false">
+          </label>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Follows <span class="pill">Twitch login</span></h2>
+          <label class="switch"><input type="checkbox" data-bind="events.follow.enabled"><span>Enabled</span></label>
+        </div>
+        <label class="field"><span>Template</span>
+          <input type="text" data-bind="events.follow.template" spellcheck="false">
+          <small class="vars" data-vars="follow"></small>
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Donations</h2>
+          <label class="switch"><input type="checkbox" data-bind="events.donation.enabled"><span>Enabled</span></label>
+        </div>
+        <label class="field"><span>Template</span>
+          <input type="text" data-bind="events.donation.template" spellcheck="false">
+          <small class="vars" data-vars="donation"></small>
+        </label>
+        <div class="grid2">
+          <label class="field"><span>Minimum amount</span>
+            <input type="number" min="0" step="0.01" data-bind="events.donation.minAmount">
+          </label>
+          <label class="check"><input type="checkbox" data-bind="events.donation.readMessage"> <span>Read the donor's message</span></label>
+        </div>
+        <small class="hint">From Streamlabs, StreamElements, YouTube Super Chats/Stickers and Twitch charity.</small>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Bits / cheers <span class="pill">Twitch</span></h2>
+          <label class="switch"><input type="checkbox" data-bind="events.cheer.enabled"><span>Enabled</span></label>
+        </div>
+        <label class="field"><span>Template</span>
+          <input type="text" data-bind="events.cheer.template" spellcheck="false">
+          <small class="vars" data-vars="cheer"></small>
+        </label>
+        <div class="grid2">
+          <label class="field"><span>Minimum bits</span>
+            <input type="number" min="1" step="1" data-bind="events.cheer.minAmount">
+          </label>
+          <label class="check"><input type="checkbox" data-bind="events.cheer.readMessage"> <span>Read the cheer message</span></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Subscribers &amp; members</h2>
+          <label class="switch"><input type="checkbox" data-bind="events.sub.enabled"><span>Enabled</span></label>
+        </div>
+        <label class="field"><span>New subscriber / member</span>
+          <input type="text" data-bind="events.sub.template" spellcheck="false">
+        </label>
+        <label class="field"><span>Resub / membership milestone</span>
+          <input type="text" data-bind="events.sub.resubTemplate" spellcheck="false">
+        </label>
+        <label class="field"><span>Gift sub to one person</span>
+          <input type="text" data-bind="events.sub.giftTemplate" spellcheck="false">
+        </label>
+        <label class="field"><span>Community gift (many subs at once)</span>
+          <input type="text" data-bind="events.sub.communityTemplate" spellcheck="false">
+          <small class="vars" data-vars="sub"></small>
+        </label>
+        <label class="check"><input type="checkbox" data-bind="events.sub.readMessage"> <span>Read the subscriber's message</span></label>
+        <label class="check"><input type="checkbox" data-bind="events.sub.groupGifts"> <span>Don't announce each recipient of a community gift</span></label>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Raids <span class="pill">Twitch</span></h2>
+          <label class="switch"><input type="checkbox" data-bind="events.raid.enabled"><span>Enabled</span></label>
+        </div>
+        <label class="field"><span>Template</span>
+          <input type="text" data-bind="events.raid.template" spellcheck="false">
+          <small class="vars" data-vars="raid"></small>
+        </label>
+        <label class="field"><span>Minimum viewers</span>
+          <input type="number" min="0" step="1" data-bind="events.raid.minViewers">
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Goals, milestones &amp; achievements</h2>
+          <label class="switch"><input type="checkbox" data-bind="events.goal.enabled"><span>Enabled</span></label>
+        </div>
+        <h3>Twitch creator goals <span class="pill">Twitch login</span></h3>
+        <label class="field"><span>Goal started</span><input type="text" data-bind="events.goal.goalBegin" spellcheck="false"></label>
+        <label class="field"><span>Goal progress (every contribution, can be chatty)</span><input type="text" data-bind="events.goal.goalProgress" spellcheck="false" placeholder="(off)"></label>
+        <label class="field"><span>Goal achieved</span><input type="text" data-bind="events.goal.goalAchieved" spellcheck="false">
+          <small class="vars" data-vars="goal"></small>
+        </label>
+        <h3>Hype trains <span class="pill">Twitch login</span></h3>
+        <label class="field"><span>Hype train started</span><input type="text" data-bind="events.goal.hypeBegin" spellcheck="false"></label>
+        <label class="field"><span>New hype train level</span><input type="text" data-bind="events.goal.hypeLevel" spellcheck="false"></label>
+        <label class="field"><span>Hype train ended</span><input type="text" data-bind="events.goal.hypeEnd" spellcheck="false"></label>
+        <h3>Milestones</h3>
+        <p class="hint">Morshu speaks up when a count crosses a number. "This stream" counts restart after 6 hours without activity.</p>
+        <div id="milestones" class="list"></div>
+        <button type="button" class="btn small" id="add-milestone">+ Add milestone</button>
+        <small class="vars" data-vars="milestone"></small>
+      </div>
+    </div>
+
+    <!-- ---------- CUSTOM ---------- -->
+    <div class="panel" data-panel="custom" hidden>
+      <p class="note">Lines Morshu says on a timer, at a time of day, or when chat does something. Variables: <code>{user}</code>, <code>{message}</code> (for chat triggers) and <code>{time}</code>.</p>
+      <div id="custom-list" class="list"></div>
+      <button type="button" class="btn" id="add-custom">+ Add custom message</button>
+    </div>
+
+    <!-- ---------- LOOK ---------- -->
+    <div class="panel" data-panel="look" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Canvas size</h2></div>
+        <div class="grid3">
+          <label class="field"><span>Width (px)</span><input type="number" min="100" max="3840" step="1" data-bind="stage.width"></label>
+          <label class="field"><span>Height (px)</span><input type="number" min="100" max="2160" step="1" data-bind="stage.height"></label>
+          <label class="field"><span>Preset</span>
+            <select id="stage-preset">
+              <option value="">Choose…</option>
+              <option value="800x500">800 × 500 (Morshu's shape)</option>
+              <option value="640x400">640 × 400</option>
+              <option value="1280x720">1280 × 720</option>
+              <option value="1920x1080">1920 × 1080 (full screen)</option>
+              <option value="600x600">600 × 600 (square)</option>
+            </select>
+          </label>
+        </div>
+        <small class="hint">Use the same width and height for the OBS browser source.</small>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Background</h2></div>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="bgmode" value="transparent" data-bind="background.mode"><span>Transparent</span></label>
+          <label><input type="radio" name="bgmode" value="color" data-bind="background.mode"><span>Solid color</span></label>
+          <label><input type="radio" name="bgmode" value="image" data-bind="background.mode"><span>Image</span></label>
+        </div>
+        <label class="field" data-show-if="background.mode=color"><span>Color</span>
+          <input type="color" data-bind="background.color">
+        </label>
+        <div data-show-if="background.mode=image">
+          <div class="row">
+            <label class="btn"><input type="file" id="bg-file" accept="image/*" hidden>Upload image…</label>
+            <button type="button" class="btn ghost" id="bg-clear">Remove</button>
+            <span class="status-text" id="bg-info"></span>
+          </div>
+          <label class="field"><span>…or image URL</span>
+            <input type="url" id="bg-url" placeholder="https://..." spellcheck="false">
+          </label>
+          <label class="field"><span>Fit</span>
+            <select data-bind="background.fit">
+              <option value="cover">Fill (crop edges)</option>
+              <option value="contain">Fit (show whole image)</option>
+              <option value="stretch">Stretch</option>
+              <option value="center">Original size, centered</option>
+            </select>
+          </label>
+          <small class="hint">Uploaded images are shrunk and stored inside the link. Smaller images give shorter links.</small>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Morshu placement</h2></div>
+        <label class="field range"><span>Size</span><input type="range" min="10" max="200" step="1" data-bind="morshu.size" data-suffix="% of height"><output></output></label>
+        <label class="field range"><span>Horizontal position</span><input type="range" min="-20" max="120" step="0.5" data-bind="morshu.x" data-suffix="%"><output></output></label>
+        <label class="field range"><span>Vertical position</span><input type="range" min="-20" max="120" step="0.5" data-bind="morshu.y" data-suffix="%"><output></output></label>
+        <label class="check"><input type="checkbox" data-bind="morshu.flip"> <span>Mirror Morshu</span></label>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>States &amp; transition</h2>
+          <div class="row tight">
+            <button type="button" class="btn small ghost" id="peek-idle">Show idle</button>
+            <button type="button" class="btn small ghost" id="peek-active">Show active</button>
+          </div>
+        </div>
+        <label class="field"><span>Transition preset</span>
+          <select id="transition-preset" data-bind="morshu.transition.preset">
+            <option value="none">None (no change)</option>
+            <option value="jump">Jump into frame</option>
+            <option value="custom">Custom</option>
+          </select>
+          <small>"Jump into frame": 25% darker when idle; when he talks he brightens, grows slightly and hops up and back down.</small>
+        </label>
+        <div class="states">
+          <fieldset>
+            <legend>Idle <small>(not talking)</small></legend>
+            <label class="field range"><span>Brightness</span><input type="range" min="0" max="200" data-bind="morshu.idle.brightness" data-suffix="%" data-state><output></output></label>
+            <label class="field range"><span>Size</span><input type="range" min="10" max="200" data-bind="morshu.idle.scale" data-suffix="%" data-state><output></output></label>
+            <label class="field range"><span>Move X</span><input type="range" min="-400" max="400" data-bind="morshu.idle.x" data-suffix=" px" data-state><output></output></label>
+            <label class="field range"><span>Move Y</span><input type="range" min="-400" max="400" data-bind="morshu.idle.y" data-suffix=" px" data-state><output></output></label>
+            <label class="field range"><span>Opacity</span><input type="range" min="0" max="100" data-bind="morshu.idle.opacity" data-suffix="%" data-state><output></output></label>
+          </fieldset>
+          <fieldset>
+            <legend>Active <small>(sentence mixing)</small></legend>
+            <label class="field range"><span>Brightness</span><input type="range" min="0" max="200" data-bind="morshu.active.brightness" data-suffix="%" data-state><output></output></label>
+            <label class="field range"><span>Size</span><input type="range" min="10" max="200" data-bind="morshu.active.scale" data-suffix="%" data-state><output></output></label>
+            <label class="field range"><span>Move X</span><input type="range" min="-400" max="400" data-bind="morshu.active.x" data-suffix=" px" data-state><output></output></label>
+            <label class="field range"><span>Move Y</span><input type="range" min="-400" max="400" data-bind="morshu.active.y" data-suffix=" px" data-state><output></output></label>
+            <label class="field range"><span>Opacity</span><input type="range" min="0" max="100" data-bind="morshu.active.opacity" data-suffix="%" data-state><output></output></label>
+          </fieldset>
+        </div>
+        <div class="grid2">
+          <label class="field range"><span>Transition time</span><input type="range" min="0" max="2000" step="10" data-bind="morshu.transition.duration" data-suffix=" ms" data-state><output></output></label>
+          <label class="field"><span>Easing</span>
+            <select data-bind="morshu.transition.easing" data-state>
+              <option value="ease-out">Ease out</option>
+              <option value="ease-in-out">Ease in-out</option>
+              <option value="ease">Ease</option>
+              <option value="linear">Linear</option>
+              <option value="cubic-bezier(0.34, 1.56, 0.64, 1)">Springy</option>
+              <option value="steps(1, end)">Instant snap</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" data-bind="morshu.transition.jump" data-state> <span>Hop when he starts talking</span></label>
+        <div class="grid2" data-show-if="morshu.transition.jump=true">
+          <label class="field range"><span>Hop height</span><input type="range" min="1" max="120" data-bind="morshu.transition.jumpHeight" data-suffix=" px" data-state><output></output></label>
+          <label class="field range"><span>Hop time</span><input type="range" min="100" max="1500" step="10" data-bind="morshu.transition.jumpDuration" data-suffix=" ms" data-state><output></output></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Captions</h2>
+          <label class="switch"><input type="checkbox" data-bind="caption.enabled"><span>Show text</span></label>
+        </div>
+        <div class="grid3">
+          <label class="field"><span>Position</span>
+            <select data-bind="caption.position"><option value="bottom">Bottom</option><option value="top">Top</option></select>
+          </label>
+          <label class="field"><span>Text color</span><input type="color" data-bind="caption.color"></label>
+          <label class="field"><span>Box color</span><input type="color" data-bind="caption.box"></label>
+        </div>
+        <div class="grid2">
+          <label class="field range"><span>Font size</span><input type="range" min="10" max="80" data-bind="caption.fontSize" data-suffix=" px"><output></output></label>
+          <label class="field range"><span>Box opacity</span><input type="range" min="0" max="100" data-bind="caption.boxOpacity" data-suffix="%"><output></output></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- VOICE ---------- -->
+    <div class="panel" data-panel="voice" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Sentence mixing speed</h2></div>
+        <div class="speed">
+          <input type="range" id="speed-slider" min="0" max="2" step="0.1" aria-label="Speed slider">
+          <input type="number" id="speed-input" min="0.01" max="2" step="0.01" aria-label="Speed value">
+          <span class="unit">×</span>
+        </div>
+        <div class="ticks"><span>0</span><span>0.5</span><span>1×</span><span>1.5</span><span>2</span></div>
+        <small class="hint">Slider: 0–2 in steps of 0.1. The box takes 0.01–2 with two decimals. 1 = normal speed. (0 on the slider means the minimum, 0.01×.)</small>
+        <label class="check"><input type="checkbox" data-bind="voice.preservePitch"> <span>Keep Morshu's pitch when changing speed</span></label>
+        <small class="hint">Unchecked: faster = higher pitched, slower = deeper, like speeding up a tape.</small>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Voice</h2></div>
+        <label class="field range"><span>Volume</span><input type="range" min="0" max="100" data-bind="voice.volume" data-suffix="%"><output></output></label>
+        <label class="field range"><span>Pause between words</span><input type="range" min="0" max="300" step="5" data-bind="voice.spaceLength" data-suffix=" ms"><output></output></label>
+        <label class="field range"><span>Pause at punctuation</span><input type="range" min="0" max="800" step="10" data-bind="voice.stopLength" data-suffix=" ms"><output></output></label>
+        <small class="hint">Defaults (20 ms / 100 ms) match the original MorshuTalk.</small>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Queue</h2></div>
+        <label class="field range"><span>Max message length</span><input type="range" min="20" max="500" step="10" data-bind="voice.maxChars" data-suffix=" chars"><output></output></label>
+        <label class="field range"><span>Gap between lines</span><input type="range" min="0" max="5000" step="50" data-bind="voice.gapMs" data-suffix=" ms"><output></output></label>
+        <label class="field range"><span>Max chat messages waiting</span><input type="range" min="1" max="50" step="1" data-bind="queue.max"><output></output></label>
+        <label class="check"><input type="checkbox" data-bind="queue.alertsFirst"> <span>Alerts (follows, subs, donations…) skip ahead of chat</span></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PREVIEW ================= -->
+  <aside class="preview-col">
+    <div class="preview-card">
+      <div class="preview-frame checker" id="preview"></div>
+      <div class="now" id="now-saying" aria-live="polite"></div>
+      <button type="button" class="btn primary big" id="test-btn">▶ Test Current Settings</button>
+      <div class="row">
+        <input type="text" id="say-text" placeholder="Type anything for Morshu to say…" aria-label="Custom test text">
+        <button type="button" class="btn" id="say-btn">Say</button>
+        <button type="button" class="btn ghost" id="stop-btn" title="Stop talking">■</button>
+      </div>
+      <div class="row">
+        <select id="sim-type" aria-label="Simulated event">
+          <option value="chat">Simulate: chat message</option>
+          <option value="follow">Simulate: follow</option>
+          <option value="donation">Simulate: donation</option>
+          <option value="cheer">Simulate: bits</option>
+          <option value="sub">Simulate: new sub</option>
+          <option value="resub">Simulate: resub</option>
+          <option value="gift">Simulate: gift sub</option>
+          <option value="community">Simulate: community gift</option>
+          <option value="raid">Simulate: raid</option>
+          <option value="goalAchieved">Simulate: goal achieved</option>
+          <option value="hypeBegin">Simulate: hype train</option>
+        </select>
+        <button type="button" class="btn" id="sim-btn">Send</button>
+      </div>
+      <label class="check"><input type="checkbox" id="live-preview"> <span>Run live connections in this preview</span></label>
+      <div id="conn-status" class="conn-status"></div>
+      <details class="log-wrap">
+        <summary>Event log</summary>
+        <pre id="log"></pre>
+      </details>
+    </div>
+
+    <div class="preview-card">
+      <h2>Browser source link</h2>
+      <button type="button" class="btn primary" id="gen-link">Generate Browser Source Link</button>
+      <div id="link-out" hidden>
+        <textarea id="link-text" rows="3" readonly></textarea>
+        <div class="row">
+          <button type="button" class="btn" data-copy="#link-text">Copy link</button>
+          <a class="btn ghost" id="link-open" target="_blank" rel="noopener">Open preview window</a>
+          <span class="status-text" id="link-info"></span>
+        </div>
+        <ol class="steps small">
+          <li>In OBS: Sources → <b>+</b> → <b>Browser</b>.</li>
+          <li>Paste the link into <b>URL</b>. Set width/height to <b id="obs-size"></b>.</li>
+          <li>Tick <b>Control audio via OBS</b> to put Morshu on his own audio slider.</li>
+          <li>Changed settings? Generate a new link and paste it again.</li>
+        </ol>
+      </div>
+      <details class="sub">
+        <summary>Save, load &amp; reset</summary>
+        <div class="row">
+          <button type="button" class="btn small" id="export-btn">Export settings file</button>
+          <label class="btn small"><input type="file" id="import-file" accept="application/json,.json" hidden>Import settings file</label>
+          <button type="button" class="btn small danger" id="reset-btn">Reset everything</button>
+        </div>
+        <label class="field"><span>Edit an existing link</span>
+          <div class="row"><input type="text" id="import-link" placeholder="Paste a browser source link"><button type="button" class="btn small" id="import-link-btn">Load</button></div>
+        </label>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<footer class="foot">
+  Sentence mixing engine ported from <a href="https://github.com/n0spaces/MorshuTalk" target="_blank" rel="noopener">MorshuTalk</a> by n0spaces (MIT).
+  Every sound is a piece of Morshu's original two lines: no AI voices. Morshu is from <i>Link: The Faces of Evil</i>; this is a non-commercial fan project.
+</footer>
+
+<script type="module" src="js/config-main.js"></script>
+</body>
+</html>
