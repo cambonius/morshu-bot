@@ -81,7 +81,7 @@ The same pipeline as MorshuTalk:
 
 Intentional differences from MorshuTalk, all limited to pronunciation:
 
-- **Morshu's own words** (you, want, it, as, can't, credit, back, you're, richer) are played whole from his lines. Their positions are in `js/engine/words.js`.
+- **Morshu's own words** (you, want, it, as, can't, credit, back, you're, little, richer) are played whole from his lines. Their positions are in `js/engine/words.js`.
 - **"Rupee" and "rupees"** are read as "ruby" and "rubies", the way Morshu says them.
 - **Homographs** ("read", "live") use a small context heuristic instead of NLTK's part-of-speech tagger.
 - **Hyphenated words** ("twenty-five") are looked up piece by piece instead of being guessed letter by letter.

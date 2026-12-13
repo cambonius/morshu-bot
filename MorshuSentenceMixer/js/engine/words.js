@@ -13,6 +13,7 @@ export const MORSHU_WORDS = {
   credit: [10145, 10630], // "give CREDIT"
   back: [11215, 11420], // "come BACK"
   "you're": [11705, 11875], // "when YOU'RE a little"
+  little: [11965, 12395], // "you're a LITTLE mmmm"
   richer: [13430, 14000], // "mmmm RICHER"
 };
 
