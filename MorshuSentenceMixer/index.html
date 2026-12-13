@@ -458,11 +458,12 @@
       <div class="now" id="now-saying" aria-live="polite"></div>
       <button type="button" class="btn primary big" id="test-btn">Test Current Settings</button>
       <div class="row">
-        <input type="text" id="say-text" placeholder="Type anything for Morshu to say…" aria-label="Type anything for Morshu to say. He says it when you stop typing.">
+        <input type="text" id="say-text" placeholder="Type anything for Morshu to say…" aria-label="Custom message for Morshu to say" autocomplete="off">
         <button type="button" class="btn ghost" id="stop-btn" title="Stop talking">Stop</button>
       </div>
       <div class="row">
-        <select id="sim-type" aria-label="Simulated event">
+        <select id="sim-type" aria-label="What to test" autocomplete="off">
+          <option value="custom">Simulate: custom message</option>
           <option value="chat">Simulate: chat message</option>
           <option value="follow">Simulate: follow</option>
           <option value="donation">Simulate: donation</option>
@@ -475,7 +476,6 @@
           <option value="goalAchieved">Simulate: goal achieved</option>
           <option value="hypeBegin">Simulate: hype train</option>
         </select>
-        <button type="button" class="btn" id="sim-btn">Send</button>
       </div>
       <label class="check"><input type="checkbox" id="live-preview"> <span>Run live connections in this preview</span></label>
       <div id="conn-status" class="conn-status"></div>

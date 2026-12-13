@@ -9,6 +9,7 @@
 // words, punctuation tokens as-is, and BREAK for things that aren't phonemes.
 //
 // Deliberate deviations from the Python original (all improve unknown words):
+//  * Words Morshu says himself are kept whole, and "rupee" is read as "ruby" (words.js).
 //  * NLTK's POS tagger is replaced by a small heuristic for homographs.
 //  * Hyphenated/possessive words missing from the dictionary are split and looked
 //    up piece by piece before falling back to the NRL rules ("twenty-five").
@@ -17,6 +18,7 @@
 //    never fired). Set NRL_FAITHFUL = true to reproduce MorshuTalk exactly.
 
 import { normalizeNumbers } from './numbers.js';
+import { morshuWord, PRONUNCIATIONS, WORD_MARK } from './words.js';
 
 export const PHONEMES = [
   'AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'B', 'CH', 'D', 'DH', 'EH', 'ER', 'EY',
@@ -133,7 +135,7 @@ export class G2p {
   }
 
   static normalize(text) {
-    text = normalizeNumbers(String(text));
+    text = normalizeNumbers(String(text).replace(/[\u2018\u2019]/g, "'")); // phones type curly apostrophes
     text = text.normalize('NFD').replace(/\p{Mn}/gu, '');
     text = text.toLowerCase();
     text = text.replace(/[^ a-z'.,?!\-]/g, '');
@@ -152,6 +154,11 @@ export class G2p {
 
   /** Pronounce a single word token (contains at least one letter). */
   pronounce(word, prevWord = '', nextWord = '') {
+    if (!options.NRL_FAITHFUL) {
+      const own = morshuWord(word);
+      if (own) return [WORD_MARK + own];
+      if (Object.hasOwn(PRONUNCIATIONS, word)) return [...PRONUNCIATIONS[word]];
+    }
     const h = this.homographs.get(word);
     if (h) return pickHomograph(h, prevWord, nextWord);
     const direct = this.lookup(word);

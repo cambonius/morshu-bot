@@ -69,7 +69,7 @@ YouTube Super Chats and Twitch charity donations arrive through those platform c
 - **Filters:** links become "link" (configurable), Twitch emotes are removed, bot accounts and `!commands` are ignored, there's a list of words to drop (for 7TV/BTTV emote names), and censored words become Morshu's "mmm".
 - **Look:** transparent, solid-color or image background (Morshu's effects never touch it); size, position and mirroring; separate **idle** and **active** states (brightness, size, X/Y movement, opacity); transition time and easing; an optional hop; and the **Jump into frame** preset (idle 25% darker, active at normal brightness, 4% bigger, with a quick hop up and back down). Optional captions too.
 - **Voice:** speed from 0.01× to 2× (slider in 0.1 steps plus a number box that takes two decimals), either keeping Morshu's pitch (WSOLA time-stretch) or tape-style; volume, pause lengths, maximum message length, queue size, and alerts-before-chat.
-- **Test Current Settings:** plays the chat template with Morshu's signature lines, alternating between the two. There's also a text box (Morshu says what you type once you stop typing) and simulated events for every alert type.
+- **Test Current Settings:** says your own text from the message box, or a simulated event of any alert type, picked in the **Simulate** drop-down. The simulated chat message runs Morshu's two signature lines through your chat template, alternating between them. While he talks, the button pauses and resumes him.
 
 ## How the sentence mixing works
 
@@ -81,9 +81,11 @@ The same pipeline as MorshuTalk:
 
 Intentional differences from MorshuTalk, all limited to pronunciation:
 
+- **Morshu's own words** (you, want, it, as, can't, credit, back, you're, richer) are played whole from his lines. Their positions are in `js/engine/words.js`.
+- **"Rupee" and "rupees"** are read as "ruby" and "rubies", the way Morshu says them.
 - **Homographs** ("read", "live") use a small context heuristic instead of NLTK's part-of-speech tagger.
 - **Hyphenated words** ("twenty-five") are looked up piece by piece instead of being guessed letter by letter.
-- **NRL rules** match left context the way the original NRL paper intended, which fixes silent-E words like "pokimane". Set `options.NRL_FAITHFUL = true` in `js/engine/g2p.js` to get MorshuTalk's exact behaviour.
+- **NRL rules** match left context the way the original NRL paper intended, which fixes silent-E words like "pokimane". Set `options.NRL_FAITHFUL = true` in `js/engine/g2p.js` to get MorshuTalk's rule matching back; it also turns off the two word rules above.
 
 ## Tests
 

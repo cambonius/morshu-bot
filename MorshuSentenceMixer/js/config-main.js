@@ -2,12 +2,13 @@
 
 import {
   defaultConfig, normalizeConfig, encodeConfig, decodeConfig, readHashParam,
-  applyJumpPreset, clampSpeed, SIGNATURE_LINES,
+  applyJumpPreset, clampSpeed, SIGNATURE_LINES, EMPTY_MESSAGE_LINE,
 } from './config.js';
 import { MorshuOverlay } from './overlay-core.js';
 import { formatTemplate, TEMPLATE_VARS, METRICS } from './events.js';
 import { twitchAuthUrl, validateTwitchToken } from './connectors/twitch-eventsub.js';
 import { formatMoney } from './connectors/util.js';
+import { G2p } from './engine/g2p.js';
 
 const STORE_KEY = 'morshu-mixer-config';
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -503,6 +504,7 @@ async function initPreview() {
     onSpeakerStatus: ({ speaking, queued }) => {
       $('#now-saying').textContent = speaking ? `Saying: "${speaking}"${queued ? ` (+${queued} waiting)` : ''}` : (queued ? `${queued} waiting` : '');
     },
+    onSpeakerState: showTestState,
     onAudioBlocked: (blocked) => { if (blocked) toast('Click the page to allow audio'); },
   });
   window.morshu = overlay;
@@ -517,48 +519,59 @@ async function initPreview() {
   sizePreview();
 }
 
+/** Say a custom message now, replacing whatever he is saying. */
 function sayTest(text) {
   if (!overlay?.voice.wav) { toast('Morshu is still loading…'); return; }
-  clearTimeout(sayTimer); // a deliberate test replaces text still waiting to be spoken
   overlay.voice.unlock();
-  const final = overlay.router.finalize(text);
-  if (final) overlay.speaker.sayNow({ text: final, kind: 'test' });
+  const hasWords = (t) => /[a-z]/.test(G2p.normalize(t));
+  const line = hasWords(text) ? overlay.router.finalize(text) : EMPTY_MESSAGE_LINE;
+  overlay.speaker.sayNow({ text: line, kind: 'test' });
 }
 
-$('#test-btn').addEventListener('click', () => {
-  const line = SIGNATURE_LINES[testIndex % SIGNATURE_LINES.length];
-  testIndex += 1;
-  const tpl = cfg.events.chat.template || '{message}';
-  const text = formatTemplate(tpl, { user: 'Link', message: line, platform: 'Twitch' });
-  sayTest(text);
-});
-
-// The text box speaks by itself once you stop typing (Enter says it right away, or again).
-const SAY_DELAY_MS = 900;
+// "Test Current Settings": says whatever the Simulate drop-down is set to.
+// While Morshu is talking the same button pauses and resumes him.
+const testBtn = $('#test-btn');
 const sayBox = $('#say-text');
-let sayTimer = 0;
-function sayBoxText() {
-  clearTimeout(sayTimer);
-  if (sayBox.value.trim()) sayTest(sayBox.value);
+const simType = $('#sim-type');
+
+function showTestState(state) {
+  testBtn.textContent = { speaking: 'Pause', paused: 'Resume' }[state] || 'Test Current Settings';
 }
-sayBox.addEventListener('input', () => {
-  clearTimeout(sayTimer);
-  sayTimer = setTimeout(sayBoxText, SAY_DELAY_MS);
+
+testBtn.addEventListener('click', () => {
+  const speaker = overlay?.speaker;
+  if (speaker?.paused) speaker.resume();
+  else if (speaker?.busy) speaker.pause();
+  else if (simType.value === 'custom') sayTest(sayBox.value);
+  else simulate(simType.value);
 });
-sayBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) sayBoxText(); });
-$('#stop-btn').addEventListener('click', () => {
-  clearTimeout(sayTimer);
-  overlay?.speaker.clear();
-});
+sayBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) sayTest(sayBox.value); });
+$('#stop-btn').addEventListener('click', () => overlay?.speaker.clear());
+
+// The text box only applies to "Simulate: custom message"
+function updateSayBox() { sayBox.disabled = simType.value !== 'custom'; }
+simType.addEventListener('change', updateSayBox);
+updateSayBox();
+
+function simulate(kind) {
+  if (!overlay?.voice.wav) { toast('Morshu is still loading…'); return; }
+  overlay.voice.unlock();
+  const evt = simulatedEvent(kind);
+  log(`Simulated ${evt.type}${evt.kind ? `/${evt.kind}` : ''} event`);
+  overlay.router.lastChatAt = 0; // a test should not be held back by the chat cooldown
+  overlay.handleEvent(evt);
+  if (!overlay.speaker.busy) toast('Nothing to say: check that this event is enabled and its template and minimum');
+}
 
 function simulatedEvent(kind) {
   const P = 'Twitch';
-  const chatMsg = 'Lamp oil? Rope? Bombs?';
   switch (kind) {
     case 'chat': {
       const c = cfg.events.chat;
-      let message = chatMsg;
-      if (c.mode === 'command') message = `${c.command} ${chatMsg}`;
+      // alternate between Morshu's two signature lines
+      let message = SIGNATURE_LINES[testIndex % SIGNATURE_LINES.length];
+      testIndex += 1;
+      if (c.mode === 'command') message = `${c.command} ${message}`;
       return { type: 'chat', platform: P, user: 'Link', login: `link${Date.now() % 1000}`, message, rewardId: c.mode === 'reward' ? (c.rewardId || 'test-reward') : '', isBroadcaster: true, firstMsg: true };
     }
     case 'follow': return { type: 'follow', platform: P, user: 'Link' };
@@ -574,14 +587,6 @@ function simulatedEvent(kind) {
     default: return null;
   }
 }
-$('#sim-btn').addEventListener('click', () => {
-  if (!overlay?.voice.wav) return;
-  overlay.voice.unlock();
-  const evt = simulatedEvent($('#sim-type').value);
-  log(`Simulated ${evt.type}${evt.kind ? `/${evt.kind}` : ''} event`);
-  overlay.handleEvent(evt);
-});
-
 $('#live-preview').addEventListener('change', (e) => {
   livePreview = e.target.checked;
   statuses.clear();

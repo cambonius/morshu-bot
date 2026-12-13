@@ -7,6 +7,9 @@ export const SIGNATURE_LINES = [
   "Sorry Link, I can't give credit. Come back when you're a little mmmm...richer.",
 ];
 
+/** What Morshu says when asked to test an empty message. */
+export const EMPTY_MESSAGE_LINE = "Sorry Link, I can't give a voice mix without input! Come back when you're a little... mmm... richer!";
+
 export const DEFAULT_IGNORED_USERS = ['nightbot', 'streamelements', 'streamlabs', 'moobot', 'fossabot',
   'wizebot', 'sery_bot', 'soundalerts', 'botrixoficial', 'kofistreambot', 'pokemoncommunitygame'];
 

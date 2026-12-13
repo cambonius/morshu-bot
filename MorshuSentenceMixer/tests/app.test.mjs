@@ -10,6 +10,9 @@ import { TwitchIrc } from '../js/connectors/twitch-irc.js';
 import { EventRouter, formatTemplate } from '../js/events.js';
 import { defaultConfig, encodeConfig, decodeConfig, applyJumpPreset, clampSpeed, SIGNATURE_LINES } from '../js/config.js';
 import { formatMoney } from '../js/connectors/util.js';
+import { G2p } from '../js/engine/g2p.js';
+import { MorshuMixer } from '../js/engine/morshu.js';
+import { MORSHU_WORDS } from '../js/engine/words.js';
 import { MorshuVoice } from '../js/engine/audio.js';
 import { normalizeNumbers } from '../js/engine/numbers.js';
 import { parseVideoId, parseChannel } from '../js/connectors/youtube.js';
@@ -185,6 +188,23 @@ await test('full render of both signature lines at several speeds', () => {
       assert.ok(pitch.samples.length > 0);
     }
   });
+});
+
+await test("Morshu's own words are one uncut clip; rupee is read as ruby", () => {
+  const g = new G2p();
+  const a = join(here, '..', 'assets');
+  g.loadData(readFileSync(join(a, 'cmudict.txt'), 'utf8'), readFileSync(join(a, 'homographs.txt'), 'utf8'), JSON.parse(readFileSync(join(a, 'eng_to_ipa.json'), 'utf8')));
+  const mix = (s) => new MorshuMixer().mix(g.run(s));
+  for (const [word, [start, end]] of Object.entries(MORSHU_WORDS)) {
+    for (const s of [word, word.toUpperCase(), word.replace("'", '\u2019')]) assert.deepEqual(mix(s), [{ start, end }], s);
+  }
+  assert.deepEqual(mix('You want it?').map((s) => s.start ?? 'gap'), [2770, 'gap', 2955, 'gap', 3135, 'gap', 'gap']);
+  assert.deepEqual(mix('cant'), mix("can't"));
+  assert.ok(mix('wanted').length > 0 && mix('backpack').length > 0, 'longer words still mix normally');
+  assert.deepEqual(g.run('Rupee'), g.run('ruby'));
+  assert.deepEqual(g.run('rupees'), g.run('rubies'));
+  assert.equal(mix('Rupees').length, 1, 'one continuous piece of "rubies"');
+  for (const s of ['constructor', 'toString']) assert.ok(mix(s).length > 0, s);
 });
 
 console.log(process.exitCode ? '\nSome tests failed' : `\nAll ${passed} tests passed`);

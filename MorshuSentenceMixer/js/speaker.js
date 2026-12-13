@@ -3,13 +3,15 @@
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Speaker {
-  constructor(voice, stage, { onStatus = () => {}, onAudioBlocked = () => {} } = {}) {
+  constructor(voice, stage, { onStatus = () => {}, onState = () => {}, onAudioBlocked = () => {} } = {}) {
     this.voice = voice;
     this.stage = stage;
     this.cfg = null;
     this.queue = [];
     this.busy = false;
     this.onStatus = onStatus;
+    this.onState = onState; // 'idle' | 'speaking' | 'paused'
+    this.paused = false;
     this.onAudioBlocked = onAudioBlocked;
     this.raf = 0;
     this.playing = null;
@@ -46,9 +48,24 @@ export class Speaker {
     this.run();
   }
 
+  pause() {
+    if (!this.busy || this.paused) return;
+    this.paused = true;
+    this.voice.pause();
+    this.onState('paused');
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.voice.resume();
+    this.onState(this.busy ? 'speaking' : 'idle');
+  }
+
   skip() {
     if (this.currentItem) this.currentItem.cancelled = true; // in case its audio has not started yet
     this.voice.stop();
+    this.resume();
   }
 
   clear() {
@@ -59,6 +76,7 @@ export class Speaker {
   async run() {
     if (this.busy) return;
     this.busy = true;
+    this.onState('speaking');
     try {
       while (this.queue.length) {
         const item = this.queue.shift();
@@ -67,10 +85,12 @@ export class Speaker {
         await this.speak(item);
         this.currentItem = null;
         this.onStatus({ queued: this.queue.length, speaking: null });
-        if (this.queue.length) await sleep(this.cfg.voice.gapMs);
+        const until = performance.now() + this.cfg.voice.gapMs;
+        while (this.queue.length && performance.now() < until) await sleep(Math.min(50, this.cfg.voice.gapMs));
       }
     } finally {
       this.busy = false;
+      this.onState('idle');
     }
   }
 
@@ -89,6 +109,8 @@ export class Speaker {
       return;
     }
     if (!rendered.samples.length) return;
+
+    while (this.paused) await sleep(50); // paused between two lines
 
     if (!(await this.voice.unlock())) {
       // Normal browsers block audio until the page is clicked. (OBS doesn't.)
@@ -119,7 +141,11 @@ export class Speaker {
     };
     this.raf = requestAnimationFrame(animate);
     // safety net in case `ended` never fires (e.g. audio device lost)
-    await Promise.race([playback.done, sleep(rendered.duration * 1000 + 3000)]);
+    const finished = playback.done.then(() => true);
+    let left = rendered.duration * 1000 + 3000;
+    while (left > 0 && !(await Promise.race([finished, sleep(250)]))) {
+      if (!this.paused) left -= 250;
+    }
     cancelAnimationFrame(this.raf);
     if (this.voice.current === playback) this.voice.stop();
     this.playing = null;

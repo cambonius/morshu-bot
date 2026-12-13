@@ -140,10 +140,22 @@ export class MorshuVoice {
   /** Resume audio (must be called from a user gesture in normal browsers; OBS allows autoplay). */
   async unlock() {
     const ctx = this.ensureContext();
+    if (this.held) return false; // paused on purpose
     if (ctx.state !== 'running') {
       try { await ctx.resume(); } catch { /* ignore */ }
     }
     return ctx.state === 'running';
+  }
+
+  /** Freeze playback where it is (the audio clock stops too, so the sprite freezes with it). */
+  pause() {
+    this.held = true;
+    this.ctx?.suspend();
+  }
+
+  resume() {
+    this.held = false;
+    this.ctx?.resume();
   }
 
   get audioBlocked() {

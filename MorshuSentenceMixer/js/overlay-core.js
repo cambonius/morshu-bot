@@ -13,10 +13,10 @@ import { StreamlabsDonations, StreamElementsDonations } from './connectors/donat
 export const ASSETS_BASE = new URL('../assets/', import.meta.url);
 
 export class MorshuOverlay {
-  constructor(container, { persist = true, onLog, onStatus, onSpeakerStatus, onAudioBlocked } = {}) {
+  constructor(container, { persist = true, onLog, onStatus, onSpeakerStatus, onSpeakerState, onAudioBlocked } = {}) {
     this.voice = new MorshuVoice();
     this.stage = new Stage(container, ASSETS_BASE);
-    this.speaker = new Speaker(this.voice, this.stage, { onStatus: onSpeakerStatus, onAudioBlocked });
+    this.speaker = new Speaker(this.voice, this.stage, { onStatus: onSpeakerStatus, onState: onSpeakerState, onAudioBlocked });
     this.log = onLog || ((m) => console.log('[morshu]', m));
     this.onStatus = onStatus || ((name, state, detail) => console.log(`[morshu] ${name}: ${state} ${detail}`));
     this.router = new EventRouter({ speaker: this.speaker, log: this.log, persist });
