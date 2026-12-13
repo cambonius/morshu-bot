@@ -22,7 +22,7 @@ export class Speaker {
     this.voice.setVolume(cfg.voice.volume / 100);
   }
 
-  /** item: { text, kind: 'chat' | 'alert' | 'custom' | 'test', caption? } */
+  /** item: { text, speech?, kind: 'chat' | 'alert' | 'custom' | 'test', caption? }  (speech: text with VAR_MARKs) */
   enqueue(item) {
     if (!item.text || !item.text.trim()) return false;
     const q = this.cfg.queue;
@@ -98,11 +98,12 @@ export class Speaker {
     const v = this.cfg.voice;
     let rendered;
     try {
-      rendered = this.voice.render(item.text, {
+      rendered = this.voice.render(item.speech ?? item.text, {
         speed: v.speed,
         preservePitch: v.preservePitch,
         spaceLength: v.spaceLength,
         stopLength: v.stopLength,
+        varDelay: v.varDelay,
       });
     } catch (err) {
       console.error('[morshu] render failed', err);
@@ -123,7 +124,9 @@ export class Speaker {
     this.stage.setActive(true);
     this.stage.showCaption(item.caption ?? item.text);
     // let the "enter" transition get going before he starts talking
-    await sleep(Math.min(250, this.cfg.morshu.transition.duration * 0.5));
+    // (and finish, if he is fading in from nothing)
+    const { idle, transition } = this.cfg.morshu;
+    await sleep(idle.opacity === 0 ? transition.duration : Math.min(250, transition.duration * 0.5));
     if (item.cancelled) {
       this.stage.hideCaption();
       this.stage.setActive(false);
@@ -149,6 +152,14 @@ export class Speaker {
     cancelAnimationFrame(this.raf);
     if (this.voice.current === playback) this.voice.stop();
     this.playing = null;
+
+    // "Stay after talking"
+    this.stage.drawFrame(0);
+    for (let hold = transition.hold; hold > 0 && !item.cancelled;) {
+      const step = Math.min(50, hold);
+      await sleep(step);
+      if (!this.paused) hold -= step;
+    }
 
     this.stage.hideCaption();
     this.stage.setActive(false);

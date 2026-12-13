@@ -101,17 +101,20 @@
 
     <!-- ---------- EVENTS ---------- -->
     <div class="panel" data-panel="events" hidden>
-      <p class="note">Templates decide what Morshu says. Words in <code>{braces}</code> are filled in automatically. Leave a template empty to stay quiet for that event.</p>
+      <p class="note">Templates decide what Morshu says. Words in <code>{braces}</code> are filled in automatically. Leave a template empty to stay quiet for that event. <b>Delay</b> is how many seconds Morshu waits after the event before he says the line.</p>
 
       <div class="card">
         <div class="card-head">
           <h2>Stream chat</h2>
           <label class="switch"><input type="checkbox" data-bind="events.chat.enabled"><span>Enabled</span></label>
         </div>
-        <label class="field"><span>Template</span>
-          <input type="text" data-bind="events.chat.template" spellcheck="false">
-          <small class="vars" data-vars="chat"></small>
-        </label>
+        <div class="with-delay">
+          <label class="field"><span>Template</span>
+            <input type="text" data-bind="events.chat.template" spellcheck="false">
+            <small class="vars" data-vars="chat"></small>
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.chat"></label>
+        </div>
         <div class="grid2">
           <label class="field"><span>Read which messages?</span>
             <select data-bind="events.chat.mode">
@@ -180,10 +183,13 @@
           <h2>Follows <span class="pill">Twitch login</span></h2>
           <label class="switch"><input type="checkbox" data-bind="events.follow.enabled"><span>Enabled</span></label>
         </div>
-        <label class="field"><span>Template</span>
-          <input type="text" data-bind="events.follow.template" spellcheck="false">
-          <small class="vars" data-vars="follow"></small>
-        </label>
+        <div class="with-delay">
+          <label class="field"><span>Template</span>
+            <input type="text" data-bind="events.follow.template" spellcheck="false">
+            <small class="vars" data-vars="follow"></small>
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.follow"></label>
+        </div>
       </div>
 
       <div class="card">
@@ -191,10 +197,13 @@
           <h2>Donations</h2>
           <label class="switch"><input type="checkbox" data-bind="events.donation.enabled"><span>Enabled</span></label>
         </div>
-        <label class="field"><span>Template</span>
-          <input type="text" data-bind="events.donation.template" spellcheck="false">
-          <small class="vars" data-vars="donation"></small>
-        </label>
+        <div class="with-delay">
+          <label class="field"><span>Template</span>
+            <input type="text" data-bind="events.donation.template" spellcheck="false">
+            <small class="vars" data-vars="donation"></small>
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.donation"></label>
+        </div>
         <div class="grid2">
           <label class="field"><span>Minimum amount</span>
             <input type="number" min="0" step="0.01" data-bind="events.donation.minAmount">
@@ -209,10 +218,13 @@
           <h2>Bits / cheers <span class="pill">Twitch</span></h2>
           <label class="switch"><input type="checkbox" data-bind="events.cheer.enabled"><span>Enabled</span></label>
         </div>
-        <label class="field"><span>Template</span>
-          <input type="text" data-bind="events.cheer.template" spellcheck="false">
-          <small class="vars" data-vars="cheer"></small>
-        </label>
+        <div class="with-delay">
+          <label class="field"><span>Template</span>
+            <input type="text" data-bind="events.cheer.template" spellcheck="false">
+            <small class="vars" data-vars="cheer"></small>
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.cheer"></label>
+        </div>
         <div class="grid2">
           <label class="field"><span>Minimum bits</span>
             <input type="number" min="1" step="1" data-bind="events.cheer.minAmount">
@@ -226,19 +238,31 @@
           <h2>Subscribers &amp; members</h2>
           <label class="switch"><input type="checkbox" data-bind="events.sub.enabled"><span>Enabled</span></label>
         </div>
-        <label class="field"><span>New subscriber / member</span>
-          <input type="text" data-bind="events.sub.template" spellcheck="false">
-        </label>
-        <label class="field"><span>Resub / membership milestone</span>
-          <input type="text" data-bind="events.sub.resubTemplate" spellcheck="false">
-        </label>
-        <label class="field"><span>Gift sub to one person</span>
-          <input type="text" data-bind="events.sub.giftTemplate" spellcheck="false">
-        </label>
-        <label class="field"><span>Community gift (many subs at once)</span>
-          <input type="text" data-bind="events.sub.communityTemplate" spellcheck="false">
-          <small class="vars" data-vars="sub"></small>
-        </label>
+        <div class="with-delay">
+          <label class="field"><span>New subscriber / member</span>
+            <input type="text" data-bind="events.sub.template" spellcheck="false">
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.sub"></label>
+        </div>
+        <div class="with-delay">
+          <label class="field"><span>Resub / membership milestone</span>
+            <input type="text" data-bind="events.sub.resubTemplate" spellcheck="false">
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.resub"></label>
+        </div>
+        <div class="with-delay">
+          <label class="field"><span>Gift sub to one person</span>
+            <input type="text" data-bind="events.sub.giftTemplate" spellcheck="false">
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.gift"></label>
+        </div>
+        <div class="with-delay">
+          <label class="field"><span>Community gift (many subs at once)</span>
+            <input type="text" data-bind="events.sub.communityTemplate" spellcheck="false">
+            <small class="vars" data-vars="sub"></small>
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.community"></label>
+        </div>
         <label class="check"><input type="checkbox" data-bind="events.sub.readMessage"> <span>Read the subscriber's message</span></label>
         <label class="check"><input type="checkbox" data-bind="events.sub.groupGifts"> <span>Don't announce each recipient of a community gift</span></label>
       </div>
@@ -248,10 +272,13 @@
           <h2>Raids <span class="pill">Twitch</span></h2>
           <label class="switch"><input type="checkbox" data-bind="events.raid.enabled"><span>Enabled</span></label>
         </div>
-        <label class="field"><span>Template</span>
-          <input type="text" data-bind="events.raid.template" spellcheck="false">
-          <small class="vars" data-vars="raid"></small>
-        </label>
+        <div class="with-delay">
+          <label class="field"><span>Template</span>
+            <input type="text" data-bind="events.raid.template" spellcheck="false">
+            <small class="vars" data-vars="raid"></small>
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.raid"></label>
+        </div>
         <label class="field"><span>Minimum viewers</span>
           <input type="number" min="0" step="1" data-bind="events.raid.minViewers">
         </label>
@@ -263,15 +290,33 @@
           <label class="switch"><input type="checkbox" data-bind="events.goal.enabled"><span>Enabled</span></label>
         </div>
         <h3>Twitch creator goals <span class="pill">Twitch login</span></h3>
-        <label class="field"><span>Goal started</span><input type="text" data-bind="events.goal.goalBegin" spellcheck="false"></label>
-        <label class="field"><span>Goal progress (every contribution, can be chatty)</span><input type="text" data-bind="events.goal.goalProgress" spellcheck="false" placeholder="(off)"></label>
-        <label class="field"><span>Goal achieved</span><input type="text" data-bind="events.goal.goalAchieved" spellcheck="false">
-          <small class="vars" data-vars="goal"></small>
-        </label>
+        <div class="with-delay">
+          <label class="field"><span>Goal started</span><input type="text" data-bind="events.goal.goalBegin" spellcheck="false"></label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.goalBegin"></label>
+        </div>
+        <div class="with-delay">
+          <label class="field"><span>Goal progress (every contribution, can be chatty)</span><input type="text" data-bind="events.goal.goalProgress" spellcheck="false" placeholder="(off)"></label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.goalProgress"></label>
+        </div>
+        <div class="with-delay">
+          <label class="field"><span>Goal achieved</span><input type="text" data-bind="events.goal.goalAchieved" spellcheck="false">
+            <small class="vars" data-vars="goal"></small>
+          </label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.goalAchieved"></label>
+        </div>
         <h3>Hype trains <span class="pill">Twitch login</span></h3>
-        <label class="field"><span>Hype train started</span><input type="text" data-bind="events.goal.hypeBegin" spellcheck="false"></label>
-        <label class="field"><span>New hype train level</span><input type="text" data-bind="events.goal.hypeLevel" spellcheck="false"></label>
-        <label class="field"><span>Hype train ended</span><input type="text" data-bind="events.goal.hypeEnd" spellcheck="false"></label>
+        <div class="with-delay">
+          <label class="field"><span>Hype train started</span><input type="text" data-bind="events.goal.hypeBegin" spellcheck="false"></label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.hypeBegin"></label>
+        </div>
+        <div class="with-delay">
+          <label class="field"><span>New hype train level</span><input type="text" data-bind="events.goal.hypeLevel" spellcheck="false"></label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.hypeLevel"></label>
+        </div>
+        <div class="with-delay">
+          <label class="field"><span>Hype train ended</span><input type="text" data-bind="events.goal.hypeEnd" spellcheck="false"></label>
+          <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="events.delays.hypeEnd"></label>
+        </div>
         <h3>Milestones</h3>
         <p class="hint">Morshu speaks up when a count crosses a number. "This stream" counts restart after 6 hours without activity.</p>
         <div id="milestones" class="list"></div>
@@ -359,9 +404,10 @@
           <select id="transition-preset" data-bind="morshu.transition.preset">
             <option value="none">None (no change)</option>
             <option value="jump">Jump into frame</option>
+            <option value="fade">Fade in</option>
             <option value="custom">Custom</option>
           </select>
-          <small>"Jump into frame": 25% darker when idle; when he talks he brightens, grows slightly and hops up and back down.</small>
+          <small>"Jump into frame": 25% darker when idle; when he talks he brightens, grows slightly and hops up and back down. "Fade in": invisible until he has something to say, then he fades in, says it and fades out again.</small>
         </label>
         <div class="states">
           <fieldset>
@@ -394,6 +440,7 @@
             </select>
           </label>
         </div>
+        <label class="field range"><span>Stay after talking</span><input type="range" min="0" max="3000" step="50" data-bind="morshu.transition.hold" data-suffix=" ms" data-state><output></output></label>
         <label class="check"><input type="checkbox" data-bind="morshu.transition.jump" data-state> <span>Hop when he starts talking</span></label>
         <div class="grid2" data-show-if="morshu.transition.jump=true">
           <label class="field range"><span>Hop height</span><input type="range" min="1" max="120" data-bind="morshu.transition.jumpHeight" data-suffix=" px" data-state><output></output></label>
@@ -440,6 +487,8 @@
         <label class="field range"><span>Pause between words</span><input type="range" min="0" max="300" step="5" data-bind="voice.spaceLength" data-suffix=" ms"><output></output></label>
         <label class="field range"><span>Pause at punctuation</span><input type="range" min="0" max="800" step="10" data-bind="voice.stopLength" data-suffix=" ms"><output></output></label>
         <small class="hint">Defaults (20 ms / 100 ms) match the original MorshuTalk.</small>
+        <label class="field range"><span>Delay before {variables}</span><input type="range" min="0" max="2000" step="50" data-bind="voice.varDelay" data-suffix=" ms"><output></output></label>
+        <small class="hint">How long Morshu waits before reading a filled-in variable such as {user} or {amount}. No wait when the line starts with one.</small>
       </div>
       <div class="card">
         <div class="card-head"><h2>Queue</h2></div>
@@ -458,7 +507,7 @@
       <div class="now" id="now-saying" aria-live="polite"></div>
       <button type="button" class="btn primary big" id="test-btn">Test Current Settings</button>
       <div class="row">
-        <input type="text" id="say-text" placeholder="Type anything for Morshu to say…" aria-label="Custom message for Morshu to say" autocomplete="off">
+        <textarea id="say-text" rows="1" placeholder="Type anything for Morshu to say…" aria-label="Custom message for Morshu to say" autocomplete="off"></textarea>
         <button type="button" class="btn ghost" id="stop-btn" title="Stop talking">Stop</button>
       </div>
       <div class="row">

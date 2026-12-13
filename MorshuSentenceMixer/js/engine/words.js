@@ -34,3 +34,11 @@ export const PRONUNCIATIONS = {
 
 /** Token that stands for a whole recorded word in the G2p output. */
 export const WORD_MARK = '\u0001';
+
+/**
+ * Invisible character that formatTemplate puts in front of every filled-in {variable},
+ * so the mixer knows where to wait. Only ever sent to the voice, never shown.
+ */
+export const VAR_MARK = '\uE000';
+
+export const stripVarMarks = (text) => String(text).replaceAll(VAR_MARK, '');

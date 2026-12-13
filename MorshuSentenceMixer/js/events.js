@@ -10,6 +10,8 @@
 //   goal     { platform, kind: goalBegin|goalProgress|goalAchieved|hypeBegin|hypeLevel|hypeEnd, goaltype, description, current, target, level }
 //   metric   { platform, metric, value }   (absolute totals, e.g. YouTube subscriber count)
 
+import { stripVarMarks, VAR_MARK } from './engine/words.js';
+
 export const TEMPLATE_VARS = {
   chat: ['user', 'message', 'platform'],
   follow: ['user', 'platform'],
@@ -42,9 +44,18 @@ const METRIC_WORDS = {
 const SESSION_KEY = 'morshu-mixer-session';
 const SESSION_RESET_MS = 6 * 60 * 60 * 1000;
 
+/**
+ * Fills in {variables}. Each value gets an invisible VAR_MARK in front (before any
+ * attached symbol, as in "${amount}") unless it is glued to the previous word.
+ * Use stripVarMarks() on the result before showing it anywhere.
+ */
 export function formatTemplate(template, vars) {
   return String(template || '')
-    .replace(/\{(\w+)\}/g, (_, k) => (vars[k] === undefined || vars[k] === null ? '' : String(vars[k])))
+    .replace(/([$\u00a3\u20ac@#("'*[]*)\{(\w+)\}/g, (_, prefix, k, at, all) => {
+      const value = stripVarMarks(vars[k] ?? '').trim();
+      const glued = at > 0 && /[\p{L}\p{N}}]/u.test(all[at - 1]);
+      return (value && !glued ? VAR_MARK : '') + prefix + value;
+    })
     .replace(/\s+([,.!?])/g, '$1')
     .replace(/\s{2,}/g, ' ')
     .trim();
@@ -62,6 +73,7 @@ export class EventRouter {
     this.persist = persist;
     this.cfg = null;
     this.timers = [];
+    this.waiting = new Set(); // timeouts of lines held back by an event's delay
     this.lastChatAt = 0;
     this.userLastAt = new Map();
     this.customLastAt = new Map();
@@ -141,7 +153,7 @@ export class EventRouter {
         if (this.session.fired[key]) return;
         this.session.fired[key] = true;
         const count = metric === 'donationTotal' ? Math.round(hit) : hit;
-        this.say(formatTemplate(ms.template, { count, metric: METRIC_WORDS[metric] || metric }), 'alert', 'milestone');
+        this.say(formatTemplate(ms.template, { count, metric: METRIC_WORDS[metric] || metric }), 'alert', 'milestone', ms.wait);
       }
     });
   }
@@ -176,11 +188,41 @@ export class EventRouter {
     return text.replace(/\s+/g, ' ').trim();
   }
 
-  say(text, kind = 'alert', label = '') {
-    text = this.finalize(text);
+  /**
+   * Finished line -> { text, speech }. `text` is what people see; `speech` is the same
+   * line with VAR_MARKs. If a mark sits inside a censored phrase, censoring wins.
+   */
+  prepare(marked) {
+    const text = this.finalize(stripVarMarks(marked));
+    const speech = this.finalize(marked);
+    return { text, speech: stripVarMarks(speech).replace(/\s+/g, ' ').trim() === text ? speech : text };
+  }
+
+  /** wait: seconds before the line joins the queue */
+  say(line, kind = 'alert', label = '', wait = 0) {
+    const { text, speech } = this.prepare(line);
     if (!text) return;
-    const ok = this.speaker.enqueue({ text, kind });
-    this.log(`${ok ? 'Queued' : 'Dropped (queue full)'}${label ? ` [${label}]` : ''}: ${text}`);
+    const tag = `${label ? ` [${label}]` : ''}: ${text}`;
+    const held = this.after(wait, () => {
+      const ok = this.speaker.enqueue({ text, speech, kind });
+      this.log(`${ok ? 'Queued' : 'Dropped (queue full)'}${tag}`);
+    });
+    if (held) this.log(`Waiting ${wait} s${tag}`);
+  }
+
+  /** Run fn after a delay, or right away if there is none. Returns whether it has to wait. */
+  after(seconds, fn) {
+    const ms = Math.min(86400, Number(seconds) || 0) * 1000;
+    if (ms <= 0) { fn(); return false; }
+    const timer = setTimeout(() => { this.waiting.delete(timer); fn(); }, ms);
+    this.waiting.add(timer);
+    return true;
+  }
+
+  /** Forget every line that is still waiting for its delay. */
+  cancelWaiting() {
+    this.waiting.forEach((t) => clearTimeout(t));
+    this.waiting.clear();
   }
 
   // -------------------------------------------------------------------------
@@ -204,7 +246,7 @@ export class EventRouter {
       switch (evt.type) {
         case 'chat': return this.handleChat(evt);
         case 'follow':
-          if (E.follow.enabled) this.say(formatTemplate(E.follow.template, evt), 'alert', 'follow');
+          if (E.follow.enabled) this.say(formatTemplate(E.follow.template, evt), 'alert', 'follow', E.delays.follow);
           this.bump('followers');
           if (this.session.totals.twitchFollowers !== undefined) {
             this.setTotal('twitchFollowers', this.session.totals.twitchFollowers + 1);
@@ -216,26 +258,26 @@ export class EventRouter {
           const d = E.donation;
           if (!d.enabled || (Number(evt.amountValue) || 0) < Number(d.minAmount || 0)) return;
           const message = d.readMessage ? this.cleanMessage(evt.message) : '';
-          return this.say(formatTemplate(d.template, { ...evt, message }), 'alert', 'donation');
+          return this.say(formatTemplate(d.template, { ...evt, message }), 'alert', 'donation', E.delays.donation);
         }
         case 'cheer': {
           this.bump('bits', Number(evt.amount) || 0);
           const c = E.cheer;
           if (!c.enabled || Number(evt.amount) < Number(c.minAmount || 0)) return;
           const message = c.readMessage ? this.cleanMessage(evt.message, { ...evt, bits: evt.amount }) : '';
-          return this.say(formatTemplate(c.template, { ...evt, message }), 'alert', 'cheer');
+          return this.say(formatTemplate(c.template, { ...evt, message }), 'alert', 'cheer', E.delays.cheer);
         }
         case 'sub': return this.handleSub(evt);
         case 'raid':
           this.bump('raids');
           if (E.raid.enabled && Number(evt.viewers || 0) >= Number(E.raid.minViewers || 0)) {
-            this.say(formatTemplate(E.raid.template, evt), 'alert', 'raid');
+            this.say(formatTemplate(E.raid.template, evt), 'alert', 'raid', E.delays.raid);
           }
           return;
         case 'goal': {
           if (!E.goal.enabled) return;
           const tpl = E.goal[evt.kind];
-          if (tpl) this.say(formatTemplate(tpl, evt), 'alert', 'goal');
+          if (tpl) this.say(formatTemplate(tpl, evt), 'alert', 'goal', E.delays[evt.kind]);
           return;
         }
         case 'metric':
@@ -255,7 +297,7 @@ export class EventRouter {
     if (evt.kind === 'gift' && evt.fromCommunity && s.groupGifts) return; // already announced as a community gift
     const tpl = { new: s.template, resub: s.resubTemplate, gift: s.giftTemplate, community: s.communityTemplate }[evt.kind];
     const message = s.readMessage ? this.cleanMessage(evt.message) : '';
-    this.say(formatTemplate(tpl, { ...evt, message }), 'alert', `sub/${evt.kind}`);
+    this.say(formatTemplate(tpl, { ...evt, message }), 'alert', `sub/${evt.kind}`, this.cfg.events.delays[evt.kind === 'new' ? 'sub' : evt.kind]);
   }
 
   handleChat(evt) {
@@ -308,7 +350,7 @@ export class EventRouter {
     if (!message) return;
     this.lastChatAt = now;
     this.userLastAt.set(login, now);
-    this.say(formatTemplate(c.template, { ...evt, message }), 'chat', `chat/${evt.platform}`);
+    this.say(formatTemplate(c.template, { ...evt, message }), 'chat', `chat/${evt.platform}`, this.cfg.events.delays.chat);
   }
 
   // -------------------------------------------------------------------------
@@ -321,7 +363,7 @@ export class EventRouter {
 
   sayCustom(c, idx, vars = {}) {
     this.customLastAt.set(idx, Date.now());
-    this.say(formatTemplate(c.text, this.customVars(vars)), 'custom', `custom #${idx + 1}`);
+    this.say(formatTemplate(c.text, this.customVars(vars)), 'custom', `custom #${idx + 1}`, c.wait);
   }
 
   handleCustomChatTriggers(evt, raw) {

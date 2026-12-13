@@ -3,6 +3,7 @@
 
 import { G2p } from './g2p.js';
 import { MorshuMixer } from './morshu.js';
+import { stripVarMarks } from './words.js';
 
 export const MORSHU_FPS = 10; // the sprite video is 10 fps (1 frame per 100 ms)
 export const FRAME_COUNT = 154;
@@ -169,15 +170,19 @@ export class MorshuVoice {
 
   /**
    * Text -> rendered audio + sprite timing.
-   * opts: { speed, preservePitch, spaceLength, stopLength }
+   * opts: { speed, preservePitch, spaceLength, stopLength, varDelay }
+   * varDelay: ms to wait before each {variable} (see VAR_MARK), the same at any speed.
    */
   render(text, opts = {}) {
-    const { speed = 1, preservePitch = true, spaceLength = 20, stopLength = 100 } = opts;
+    const { speed = 1, preservePitch = true, spaceLength = 20, stopLength = 100, varDelay = 0 } = opts;
+    const sp = Math.min(2, Math.max(0.01, Number(speed) || 1));
     const rate = this.wav.rate;
     const src = this.wav.samples;
     this.mixer.spaceLength = spaceLength;
     this.mixer.stopLength = stopLength;
+    this.mixer.varDelay = varDelay * sp; // the whole line is stretched by 1/sp below
 
+    if (!(varDelay > 0)) text = stripVarMarks(text);
     const tokens = this.g2p.run(String(text).replace(/\n/g, ',,,'));
     const segs = this.mixer.mix(tokens);
 
@@ -191,18 +196,17 @@ export class MorshuVoice {
       total += s.len;
     }
     const out = new Float32Array(total);
-    const timings = []; // { out: sample offset, morshu: ms in morshu.wav or -1 }
+    const timings = []; // { out: sample offset, morshu: ms in morshu.wav or -1, rest: mouth closed }
     let pos = 0;
     for (const s of segs) {
-      timings.push({ out: pos, morshu: s.silence !== undefined ? -1 : s.start });
+      timings.push({ out: pos, morshu: s.silence !== undefined ? -1 : s.start, rest: s.rest });
       if (s.silence === undefined) out.set(src.subarray(toSample(s.start), toSample(s.start) + s.len), pos);
       pos += s.len;
     }
 
-    const sp = Math.min(2, Math.max(0.01, Number(speed) || 1));
     const samples = preservePitch ? timeStretch(out, sp, rate) : resample(out, sp);
     return {
-      text,
+      text: stripVarMarks(text),
       tokens,
       samples,
       rate,
@@ -226,6 +230,7 @@ export class MorshuVoice {
       if (tm[mid].out <= srcSample) lo = mid; else hi = mid - 1;
     }
     const seg = tm[lo];
+    if (seg.rest) return 0;
     if (seg.morshu === -1) return -1;
     const ms = seg.morshu + ((srcSample - seg.out) / rendered.rate) * 1000;
     return Math.min(FRAME_COUNT - 1, Math.max(0, Math.floor(ms / (1000 / MORSHU_FPS))));

@@ -25,7 +25,7 @@ export function defaultConfig() {
       flip: false,
       idle: { brightness: 100, scale: 100, x: 0, y: 0, opacity: 100 },
       active: { brightness: 100, scale: 100, x: 0, y: 0, opacity: 100 },
-      transition: { preset: 'none', duration: 250, easing: 'ease-out', jump: false, jumpHeight: 16, jumpDuration: 380 },
+      transition: { preset: 'none', duration: 250, easing: 'ease-out', jump: false, jumpHeight: 16, jumpDuration: 380, hold: 0 }, // hold: ms he stays active after talking
     },
     voice: {
       speed: 1,
@@ -33,6 +33,7 @@ export function defaultConfig() {
       volume: 80,
       spaceLength: 20,
       stopLength: 100,
+      varDelay: 0, // ms to wait before a {variable} in a template
       maxChars: 200,
       gapMs: 500,
     },
@@ -54,6 +55,11 @@ export function defaultConfig() {
     streamlabs: { enabled: false, token: '' },
     streamelements: { enabled: false, token: '' },
     events: {
+      // seconds to wait after each event before its line is queued
+      delays: {
+        chat: 0, follow: 0, donation: 0, cheer: 0, sub: 0, resub: 0, gift: 0, community: 0, raid: 0,
+        goalBegin: 0, goalProgress: 0, goalAchieved: 0, hypeBegin: 0, hypeLevel: 0, hypeEnd: 0,
+      },
       chat: {
         enabled: true,
         template: '{user} says {message}',
@@ -85,12 +91,12 @@ export function defaultConfig() {
         hypeLevel: 'The hype train reached level {level}!',
         hypeEnd: 'The hype train ended at level {level}. Thank you, my friends!',
         milestones: [
-          { metric: 'followers', mode: 'every', value: 10, template: 'That is {count} new followers this stream!' },
+          { metric: 'followers', mode: 'every', value: 10, template: 'That is {count} new followers this stream!', wait: 0 },
         ],
       },
     },
     custom: [
-      { enabled: false, text: 'Lamp oil? Rope? Bombs? Follow the stream, it is yours my friend!', trigger: 'interval', minutes: 30, time: '20:00', command: '!lamp', keyword: '', count: 100, delay: 5 },
+      { enabled: false, text: 'Lamp oil? Rope? Bombs? Follow the stream, it is yours my friend!', trigger: 'interval', minutes: 30, time: '20:00', command: '!lamp', keyword: '', count: 100, delay: 5, wait: 0 }, // delay: minutes (onLoad trigger); wait: seconds before he says it
     ],
   };
 }
@@ -124,9 +130,18 @@ export function clampSpeed(v) {
 
 /** Apply the "Jump into frame" preset. */
 export function applyJumpPreset(cfg) {
-  cfg.morshu.idle = { ...cfg.morshu.idle, brightness: 75, scale: 100, x: 0, y: 0 };
-  cfg.morshu.active = { ...cfg.morshu.active, brightness: 100, scale: 104, x: 0, y: 0 };
-  cfg.morshu.transition = { ...cfg.morshu.transition, preset: 'jump', duration: 220, easing: 'ease-out', jump: true, jumpHeight: 18, jumpDuration: 380 };
+  cfg.morshu.idle = { ...cfg.morshu.idle, brightness: 75, scale: 100, x: 0, y: 0, opacity: 100 };
+  cfg.morshu.active = { ...cfg.morshu.active, brightness: 100, scale: 104, x: 0, y: 0, opacity: 100 };
+  cfg.morshu.transition = { ...cfg.morshu.transition, preset: 'jump', duration: 220, easing: 'ease-out', jump: true, jumpHeight: 18, jumpDuration: 380, hold: 0 };
+  return cfg;
+}
+
+/** Apply the "Fade in" preset: invisible until he has something to say. */
+export function applyFadePreset(cfg) {
+  const neutral = { brightness: 100, scale: 100, x: 0, y: 0 };
+  cfg.morshu.idle = { ...neutral, opacity: 0 };
+  cfg.morshu.active = { ...neutral, opacity: 100 };
+  cfg.morshu.transition = { ...cfg.morshu.transition, preset: 'fade', duration: 300, easing: 'ease-in-out', jump: false, hold: 400 };
   return cfg;
 }
 

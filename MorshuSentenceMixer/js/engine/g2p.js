@@ -18,7 +18,7 @@
 //    never fired). Set NRL_FAITHFUL = true to reproduce MorshuTalk exactly.
 
 import { normalizeNumbers } from './numbers.js';
-import { morshuWord, PRONUNCIATIONS, WORD_MARK } from './words.js';
+import { morshuWord, PRONUNCIATIONS, VAR_MARK, WORD_MARK } from './words.js';
 
 export const PHONEMES = [
   'AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'B', 'CH', 'D', 'DH', 'EH', 'ER', 'EY',
@@ -216,9 +216,17 @@ export class G2p {
   /** Full text -> token list (phonemes, ' ', punctuation, BREAK). */
   run(text) {
     if (!this.ready) throw new Error('G2p not loaded');
-    const words = G2p.tokenize(G2p.normalize(text));
+    const words = [];
+    const marks = new Set(); // word positions that start a {variable}
+    for (const chunk of String(text).split(VAR_MARK)) {
+      marks.add(words.length);
+      words.push(...G2p.tokenize(G2p.normalize(chunk)));
+    }
     const prons = [];
+    let spoken = false;
     words.forEach((word, idx) => {
+      if (marks.has(idx) && spoken) prons.push(VAR_MARK); // no wait at the start of a line
+      if (/[a-z]/.test(word)) spoken = true;
       if (!/[a-z]/.test(word)) {
         prons.push(word);
       } else {

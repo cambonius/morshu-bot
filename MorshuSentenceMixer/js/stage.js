@@ -29,6 +29,7 @@ export class Stage {
     this.stageEl = this.viewport.querySelector('.mx-stage');
     this.bgEl = this.viewport.querySelector('.mx-bg');
     this.morshuEl = this.viewport.querySelector('.mx-morshu');
+    this.morshuEl.style.visibility = 'hidden'; // until applyConfig, so he can't flash up before a fade-in
     this.hopEl = this.viewport.querySelector('.mx-hop');
     this.canvas = this.viewport.querySelector('canvas');
     this.ctx2d = this.canvas.getContext('2d');
@@ -113,6 +114,7 @@ export class Stage {
     if (!caption.enabled) this.captionEl.hidden = true;
 
     this.applyState(this.state, false);
+    this.morshuEl.style.visibility = '';
     this.fit();
   }
 

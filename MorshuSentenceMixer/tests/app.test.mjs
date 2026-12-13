@@ -8,12 +8,12 @@ import assert from 'node:assert/strict';
 import { parseIrc } from '../js/connectors/twitch-irc.js';
 import { TwitchIrc } from '../js/connectors/twitch-irc.js';
 import { EventRouter, formatTemplate } from '../js/events.js';
-import { defaultConfig, encodeConfig, decodeConfig, applyJumpPreset, clampSpeed, SIGNATURE_LINES } from '../js/config.js';
+import { defaultConfig, encodeConfig, decodeConfig, applyJumpPreset, applyFadePreset, clampSpeed, SIGNATURE_LINES } from '../js/config.js';
 import { formatMoney } from '../js/connectors/util.js';
 import { G2p } from '../js/engine/g2p.js';
 import { MorshuMixer } from '../js/engine/morshu.js';
-import { MORSHU_WORDS } from '../js/engine/words.js';
-import { MorshuVoice } from '../js/engine/audio.js';
+import { MORSHU_WORDS, VAR_MARK, stripVarMarks } from '../js/engine/words.js';
+import { MorshuVoice, parseWav } from '../js/engine/audio.js';
 import { normalizeNumbers } from '../js/engine/numbers.js';
 import { parseVideoId, parseChannel } from '../js/connectors/youtube.js';
 
@@ -131,7 +131,90 @@ await test('custom command trigger', () => {
 });
 
 await test('formatTemplate cleans spacing', () => {
-  assert.equal(formatTemplate('{user} donated {amount}! {message}', { user: 'A', amount: '$1' }), 'A donated $1!');
+  assert.equal(stripVarMarks(formatTemplate('{user} donated {amount}! {message}', { user: 'A', amount: '$1' })), 'A donated $1!');
+});
+
+await test('variables are marked for the delay, but never in visible text', () => {
+  const f = (t, v) => formatTemplate(t, v).replaceAll(VAR_MARK, '|');
+  assert.equal(f('{user} gave ${amount}! {message}', { user: 'A', amount: 5, message: ' hi ' }), '|A gave |$5! |hi');
+  assert.equal(f('x{count} {user}{count} {nope}', { user: 'A', count: 0 }), 'x0 |A0');
+  assert.equal(f('say {message}', { message: `a${VAR_MARK}b` }), 'say |ab');
+  router.handle({ type: 'raid', platform: 'Twitch', user: 'Link', viewers: 5 });
+  assert.equal(last(), 'Link is raiding with 5 viewers! Welcome, my friends.');
+  assert.equal(said.at(-1).speech.split(VAR_MARK).length, 3);
+  const r2 = new EventRouter({ speaker, persist: false });
+  const c = defaultConfig();
+  c.filters.censorWords = 'bad word';
+  r2.setConfig(c);
+  assert.deepEqual(r2.prepare(formatTemplate('a bad {message}', { message: 'word' })), { text: 'a mmm', speech: 'a mmm' });
+});
+
+await test('every event line has its own delay', async () => {
+  const D = defaultConfig().events.delays;
+  const events = {
+    chat: { type: 'chat', user: 'A', login: 'a', message: 'hi' }, follow: { type: 'follow', user: 'A' },
+    donation: { type: 'donation', user: 'A', amount: '5', amountValue: 5 }, cheer: { type: 'cheer', user: 'A', amount: 5 },
+    sub: { type: 'sub', kind: 'new', user: 'A' }, resub: { type: 'sub', kind: 'resub', user: 'A', months: 2 },
+    gift: { type: 'sub', kind: 'gift', user: 'A', recipient: 'B' }, community: { type: 'sub', kind: 'community', user: 'A', count: 5 },
+    raid: { type: 'raid', user: 'A', viewers: 5 },
+  };
+  for (const kind of ['goalBegin', 'goalProgress', 'goalAchieved', 'hypeBegin', 'hypeLevel', 'hypeEnd']) events[kind] = { type: 'goal', kind, level: 1, target: 5, goaltype: 'sub' };
+  assert.deepEqual(Object.keys(events).sort(), Object.keys(D).sort());
+  const setup = (change) => {
+    const lines = [];
+    const r = new EventRouter({ speaker: { enqueue: (i) => lines.push(i.text) }, persist: false });
+    const c = defaultConfig();
+    c.events.goal.goalProgress = 'progress';
+    change(c);
+    r.setConfig(c);
+    return { r, lines };
+  };
+  for (const key of Object.keys(events)) {
+    const { r, lines } = setup((c) => { c.events.delays[key] = 0.02; });
+    for (const [k, evt] of Object.entries(events)) if (k !== key) r.handle(evt);
+    assert.equal(lines.length, 14, `only ${key} waits`);
+    r.handle(events[key]);
+    assert.deepEqual([lines.length, r.waiting.size], [14, 1], key);
+    await new Promise((res) => setTimeout(res, 45));
+    assert.deepEqual([lines.length, r.waiting.size], [15, 0], key);
+  }
+  const { r, lines } = setup((c) => {
+    c.events.goal.milestones = [{ metric: 'raids', mode: 'every', value: 1, template: 'milestone', wait: 0.02 }];
+    c.custom = [{ enabled: true, text: 'custom', trigger: 'command', command: '!x', wait: 0.02 }, { enabled: true, text: 'old save', trigger: 'command', command: '!x' }];
+  });
+  r.handle(events.raid);
+  r.handle({ type: 'chat', user: 'A', login: 'a', message: '!x' });
+  assert.deepEqual([lines.length, lines[1], r.waiting.size], [2, 'old save', 2]);
+  r.cancelWaiting();
+  await new Promise((res) => setTimeout(res, 45));
+  assert.equal(lines.length, 2, 'cancelled lines are never said');
+});
+
+await test('fade preset starts invisible; jump preset makes him visible again', () => {
+  const c = applyFadePreset(applyJumpPreset(defaultConfig()));
+  assert.deepEqual([c.morshu.idle.opacity, c.morshu.active.opacity, c.morshu.transition.jump, c.morshu.active.scale], [0, 100, false, 100]);
+  assert.ok(c.morshu.transition.hold > 0);
+  applyJumpPreset(c);
+  assert.deepEqual([c.morshu.idle.opacity, c.morshu.active.opacity, c.morshu.transition.hold], [100, 100, 0]);
+});
+
+await test('variable delay adds exactly that much silence, at any speed', () => {
+  const v = new MorshuVoice();
+  const a = join(here, '..', 'assets');
+  v.g2p.loadData(readFileSync(join(a, 'cmudict.txt'), 'utf8'), readFileSync(join(a, 'homographs.txt'), 'utf8'), JSON.parse(readFileSync(join(a, 'eng_to_ipa.json'), 'utf8')));
+  v.wav = parseWav(readFileSync(join(a, 'morshu.wav')).buffer);
+  v.mixer.choice = (list) => list[0]; // no random picks, so lengths can be compared
+  const line = formatTemplate('{user} donated {amount}! {message}', { user: 'Link', amount: 'lamp oil', message: 'you want it' });
+  const plain = stripVarMarks(line);
+  for (const speed of [0.5, 1, 2]) {
+    const base = v.render(plain, { speed }).duration;
+    assert.equal(v.render(line, { speed, varDelay: 0 }).duration, base);
+    const r = v.render(line, { speed, varDelay: 1000 });
+    assert.ok(Math.abs(r.duration - base - 2) < 0.06, `speed ${speed}: +${(r.duration - base).toFixed(3)} s`); // two waits: none at the start
+    assert.equal(r.text, plain);
+    const wait = r.timings.find((t) => t.rest);
+    assert.equal(v.frameAt(r, (wait.out + 100) / r.rate / speed), 0, 'mouth closed while waiting');
+  }
 });
 
 await test('config link round-trip (with jump preset)', async () => {

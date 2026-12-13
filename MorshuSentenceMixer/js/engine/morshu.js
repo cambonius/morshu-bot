@@ -3,7 +3,7 @@
 // every sample in the output comes straight from morshu.wav.
 
 import { isPhoneme } from './g2p.js';
-import { MORSHU_WORDS, WORD_MARK } from './words.js';
+import { MORSHU_WORDS, VAR_MARK, WORD_MARK } from './words.js';
 
 // [phoneme, end time (ms) in morshu.wav, priority] — copied verbatim from morshu.py
 // (typos in comments are intentional, as in the original)
@@ -170,6 +170,10 @@ export class MorshuMixer {
       if (p[0] === WORD_MARK) {
         const [start, end] = MORSHU_WORDS[p.slice(1)];
         out.push({ start, end });
+        continue;
+      }
+      if (p === VAR_MARK) {
+        if (this.varDelay > 0) out.push({ silence: this.varDelay, rest: true });
         continue;
       }
       if (p === ' ') out.push({ silence: this.spaceLength });

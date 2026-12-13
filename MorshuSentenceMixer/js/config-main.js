@@ -2,7 +2,7 @@
 
 import {
   defaultConfig, normalizeConfig, encodeConfig, decodeConfig, readHashParam,
-  applyJumpPreset, clampSpeed, SIGNATURE_LINES, EMPTY_MESSAGE_LINE,
+  applyJumpPreset, applyFadePreset, clampSpeed, SIGNATURE_LINES, EMPTY_MESSAGE_LINE,
 } from './config.js';
 import { MorshuOverlay } from './overlay-core.js';
 import { formatTemplate, TEMPLATE_VARS, METRICS } from './events.js';
@@ -110,6 +110,12 @@ function bindAll(root = document) {
     // When dragging a state slider, show that state in the preview
     const m = /^morshu\.(idle|active)\./.exec(el.dataset.bind);
     if (m) el.addEventListener('pointerdown', () => peekState(m[1]));
+    // If he is invisible while idle, show him while he is being placed
+    if (/^morshu\.(x|y|size|flip)$/.test(el.dataset.bind)) {
+      for (const type of ['pointerdown', 'input']) {
+        el.addEventListener(type, () => cfg.morshu.idle.opacity === 0 && peekState('active'));
+      }
+    }
   }
 }
 
@@ -191,11 +197,13 @@ $('#transition-preset').addEventListener('change', (e) => {
   const v = e.target.value;
   if (v === 'jump') {
     applyJumpPreset(cfg);
+  } else if (v === 'fade') {
+    applyFadePreset(cfg);
   } else if (v === 'none') {
     const neutral = { brightness: 100, scale: 100, x: 0, y: 0, opacity: 100 };
     cfg.morshu.idle = { ...neutral };
     cfg.morshu.active = { ...neutral };
-    cfg.morshu.transition = { ...cfg.morshu.transition, preset: 'none', jump: false, duration: 250 };
+    cfg.morshu.transition = { ...cfg.morshu.transition, preset: 'none', jump: false, duration: 250, hold: 0 };
   }
   bindAll();
   updateShowIf();
@@ -299,7 +307,7 @@ $('#bg-clear').addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 // Custom messages
 // ---------------------------------------------------------------------------
-const CUSTOM_TEMPLATE = { enabled: true, text: '', trigger: 'interval', minutes: 15, time: '20:00', command: '!lamp', keyword: '', count: 50, delay: 1 };
+const CUSTOM_TEMPLATE = { enabled: true, text: '', trigger: 'interval', minutes: 15, time: '20:00', command: '!lamp', keyword: '', count: 50, delay: 1, wait: 0 };
 const TRIGGERS = {
   interval: 'Repeat every few minutes',
   time: 'Every day at a set time',
@@ -325,14 +333,17 @@ function renderCustom() {
           <button type="button" class="btn small ghost danger" data-act="del" aria-label="Delete">Delete</button>
         </div>
       </div>
-      <label class="field"><span>Morshu says</span><input type="text" data-bind="${p}.text" spellcheck="false" placeholder="Lamp oil, rope, bombs…"></label>
+      <div class="with-delay">
+        <label class="field"><span>Morshu says</span><input type="text" data-bind="${p}.text" spellcheck="false" placeholder="Lamp oil, rope, bombs…"></label>
+        <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="${p}.wait"></label>
+      </div>
       <div class="grid2">
         <label class="field"><span>When</span><select data-bind="${p}.trigger">
           ${Object.entries(TRIGGERS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}
         </select></label>
         <label class="field" data-show-if="${p}.trigger=interval"><span>Every (minutes)</span><input type="number" min="1" step="1" data-bind="${p}.minutes"></label>
         <label class="field" data-show-if="${p}.trigger=time"><span>Time (24h, your computer's clock)</span><input type="time" data-bind="${p}.time"></label>
-        <label class="field" data-show-if="${p}.trigger=onLoad"><span>Delay (minutes)</span><input type="number" min="0" step="0.5" data-bind="${p}.delay"></label>
+        <label class="field" data-show-if="${p}.trigger=onLoad"><span>Minutes after start</span><input type="number" min="0" step="0.5" data-bind="${p}.delay"></label>
         <label class="field" data-show-if="${p}.trigger=command"><span>Command</span><input type="text" data-bind="${p}.command" spellcheck="false"></label>
         <label class="field" data-show-if="${p}.trigger=keyword"><span>Word or phrase</span><input type="text" data-bind="${p}.keyword" spellcheck="false"></label>
         <label class="field" data-show-if="${p}.trigger=chatCount"><span>Every N messages</span><input type="number" min="1" step="1" data-bind="${p}.count"></label>
@@ -343,7 +354,7 @@ function renderCustom() {
       changed();
     });
     el.querySelector('[data-act="test"]').addEventListener('click', () => {
-      sayTest(formatTemplate(cfg.custom[i].text, { user: 'Link', message: 'lamp oil', time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }));
+      sayTest(formatTemplate(cfg.custom[i].text, { user: 'Link', message: 'lamp oil', time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }), cfg.custom[i].wait);
     });
     list.appendChild(el);
   });
@@ -364,6 +375,7 @@ function renderMilestones() {
   const list = $('#milestones');
   list.innerHTML = '';
   cfg.events.goal.milestones.forEach((m, i) => {
+    m.wait ??= 0;
     const p = `events.goal.milestones.${i}`;
     const el = document.createElement('div');
     el.className = 'item milestone';
@@ -376,7 +388,10 @@ function renderMilestones() {
       </select></label>
       <label class="field"><span>Number(s)</span><input type="text" data-bind="${p}.value" inputmode="numeric" placeholder="10 or 100, 500, 1000"></label>
       <button type="button" class="btn small ghost danger" aria-label="Delete milestone">✕</button>
-      <label class="field tpl"><span>Morshu says</span><input type="text" data-bind="${p}.template" spellcheck="false"></label>`;
+      <div class="with-delay tpl">
+        <label class="field"><span>Morshu says</span><input type="text" data-bind="${p}.template" spellcheck="false"></label>
+        <label class="field" title="Seconds Morshu waits after the event before saying this"><span>Delay (sec)</span><input type="number" min="0" max="3600" step="0.5" data-bind="${p}.wait"></label>
+      </div>`;
     el.querySelector('button').addEventListener('click', () => {
       cfg.events.goal.milestones.splice(i, 1);
       renderMilestones();
@@ -387,7 +402,7 @@ function renderMilestones() {
   bindAll(list);
 }
 $('#add-milestone').addEventListener('click', () => {
-  cfg.events.goal.milestones.push({ metric: 'subs', mode: 'every', value: 5, template: '{count} {metric} this stream! Mmm, richer!' });
+  cfg.events.goal.milestones.push({ metric: 'subs', mode: 'every', value: 5, template: '{count} {metric} this stream! Mmm, richer!', wait: 0 });
   renderMilestones();
   changed();
 });
@@ -519,13 +534,15 @@ async function initPreview() {
   sizePreview();
 }
 
-/** Say a custom message now, replacing whatever he is saying. */
-function sayTest(text) {
+const waitToast = (seconds) => toast(`Morshu will say it in ${seconds} second${Number(seconds) === 1 ? '' : 's'}`);
+
+/** Say a custom message (after its delay, if any), replacing whatever he is saying. */
+function sayTest(text, wait = 0) {
   if (!overlay?.voice.wav) { toast('Morshu is still loading…'); return; }
   overlay.voice.unlock();
   const hasWords = (t) => /[a-z]/.test(G2p.normalize(t));
-  const line = hasWords(text) ? overlay.router.finalize(text) : EMPTY_MESSAGE_LINE;
-  overlay.speaker.sayNow({ text: line, kind: 'test' });
+  const line = hasWords(text) ? overlay.router.prepare(text) : { text: EMPTY_MESSAGE_LINE };
+  if (overlay.router.after(wait, () => overlay.speaker.sayNow({ ...line, kind: 'test' }))) waitToast(wait);
 }
 
 // "Test Current Settings": says whatever the Simulate drop-down is set to.
@@ -545,8 +562,29 @@ testBtn.addEventListener('click', () => {
   else if (simType.value === 'custom') sayTest(sayBox.value);
   else simulate(simType.value);
 });
-sayBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) sayTest(sayBox.value); });
-$('#stop-btn').addEventListener('click', () => overlay?.speaker.clear());
+// Enter reads the text; Shift+Enter starts a new line
+sayBox.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  sayTest(sayBox.value);
+});
+$('#stop-btn').addEventListener('click', () => {
+  overlay?.router.cancelWaiting();
+  overlay?.speaker.clear();
+});
+
+// Grow and shrink the box so all of its text is always visible
+function fitSayBox() {
+  sayBox.style.height = 'auto';
+  sayBox.style.height = `${sayBox.scrollHeight + sayBox.offsetHeight - sayBox.clientHeight}px`;
+}
+sayBox.addEventListener('input', fitSayBox);
+let sayBoxWidth = 0;
+new ResizeObserver(() => { // the text wraps differently when the page is resized
+  if (sayBox.offsetWidth === sayBoxWidth) return;
+  sayBoxWidth = sayBox.offsetWidth;
+  fitSayBox();
+}).observe(sayBox);
 
 // The text box only applies to "Simulate: custom message"
 function updateSayBox() { sayBox.disabled = simType.value !== 'custom'; }
@@ -559,8 +597,11 @@ function simulate(kind) {
   const evt = simulatedEvent(kind);
   log(`Simulated ${evt.type}${evt.kind ? `/${evt.kind}` : ''} event`);
   overlay.router.lastChatAt = 0; // a test should not be held back by the chat cooldown
+  const { waiting } = overlay.router;
+  const before = waiting.size;
   overlay.handleEvent(evt);
-  if (!overlay.speaker.busy) toast('Nothing to say: check that this event is enabled and its template and minimum');
+  if (waiting.size > before) waitToast(cfg.events.delays[evt.type === 'goal' || (evt.type === 'sub' && evt.kind !== 'new') ? evt.kind : evt.type]);
+  else if (!overlay.speaker.busy) toast('Nothing to say: check that this event is enabled and its template and minimum');
 }
 
 function simulatedEvent(kind) {
@@ -597,6 +638,7 @@ $('#live-preview').addEventListener('change', (e) => {
     if (!overlay.connectors.length) log('No connections are set up yet (see the Connections tab).');
   } else {
     overlay.stopConnections();
+    overlay.router.cancelWaiting();
   }
   renderStatuses();
 });

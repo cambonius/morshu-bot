@@ -112,7 +112,7 @@ input[type="text"], input[type="url"], input[type="password"], input[type="numbe
   color: var(--text);
 }
 textarea { resize: vertical; }
-input:disabled { background: #e4e4e4; color: #777; border-color: #bbb; cursor: not-allowed; }
+input:disabled, textarea:disabled { background: #e4e4e4; color: #777; border-color: #bbb; cursor: not-allowed; }
 input[type="range"] { width: 100%; margin: 2px 0; }
 input[type="checkbox"], input[type="radio"] { margin: 0; flex: none; }
 ::placeholder { color: #767676; opacity: 1; }
@@ -128,8 +128,12 @@ input[type="checkbox"], input[type="radio"] { margin: 0; flex: none; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.row > input[type="text"] { flex: 1 1 150px; width: auto; }
+.row > input[type="text"], .row > textarea { flex: 1 1 150px; width: auto; }
 .row > select { flex: 1 1 170px; width: auto; }
+
+#say-text { display: block; resize: none; overflow: hidden; overflow-wrap: anywhere; } /* height follows the text (config-main.js) */
+#stop-btn { align-self: flex-start; }
+.with-delay { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; align-items: start; }
 
 .seg { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .seg label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
