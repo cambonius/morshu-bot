@@ -1,6 +1,6 @@
 // Settings schema, defaults, and link encoding.
 
-export const CONFIG_VERSION = 1;
+export const CONFIG_VERSION = 2;
 
 export const SIGNATURE_LINES = [
   "Lamp oil? Rope? Bombs? You want it? It's yours my friend, as long as you have enough rubies.",
@@ -77,19 +77,19 @@ export function defaultConfig() {
         template: '{user} just subscribed! {message}',
         resubTemplate: '{user} has been subscribed for {months} months! {message}',
         giftTemplate: '{user} gifted a sub to {recipient}!',
-        communityTemplate: '{user} gifted {count} subs to the community! Mmm, richer.',
+        communityTemplate: '{user} gifted {count} subs to the community!',
         readMessage: true,
         groupGifts: true,
       },
-      raid: { enabled: true, template: '{user} is raiding with {viewers} viewers! Welcome, my friends.', minViewers: 1 },
+      raid: { enabled: true, template: '{user} is raiding with {viewers} viewers!', minViewers: 1 },
       goal: {
         enabled: true,
         goalBegin: 'A new {goaltype} goal has started. The target is {target}!',
         goalProgress: '',
         goalAchieved: 'We reached the {goaltype} goal of {target}! Lamp oil for everyone!',
-        hypeBegin: 'A hype train has started! Choo choo!',
+        hypeBegin: 'A hype train has started!',
         hypeLevel: 'The hype train reached level {level}!',
-        hypeEnd: 'The hype train ended at level {level}. Thank you, my friends!',
+        hypeEnd: 'The hype train ended at level {level}.',
         milestones: [
           { metric: 'followers', mode: 'every', value: 10, template: 'That is {count} new followers this stream!', wait: 0 },
         ],
@@ -114,8 +114,25 @@ export function mergeConfig(base, saved) {
   return out;
 }
 
+// Endings dropped from the default messages in version 2: [event, template, old ending]
+const V1_ENDINGS = [
+  ['sub', 'communityTemplate', ' Mmm, richer.'],
+  ['raid', 'template', ' Welcome, my friends.'],
+  ['goal', 'hypeBegin', ' Choo choo!'],
+  ['goal', 'hypeEnd', ' Thank you, my friends!'],
+];
+
 export function normalizeConfig(saved) {
-  const cfg = mergeConfig(defaultConfig(), saved);
+  const defaults = defaultConfig();
+  const cfg = mergeConfig(defaults, saved);
+  if (!(saved?.v >= 2)) {
+    // Saved settings contain the old defaults; update the ones that were never edited.
+    for (const [event, key, ending] of V1_ENDINGS) {
+      const now = defaults.events[event][key];
+      if (cfg.events[event][key] === now + ending) cfg.events[event] = { ...cfg.events[event], [key]: now };
+    }
+  }
+  cfg.v = CONFIG_VERSION;
   if (!Array.isArray(cfg.custom)) cfg.custom = [];
   if (!Array.isArray(cfg.events.goal.milestones)) cfg.events.goal.milestones = [];
   cfg.voice.speed = clampSpeed(cfg.voice.speed);

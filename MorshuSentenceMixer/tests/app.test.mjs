@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { parseIrc } from '../js/connectors/twitch-irc.js';
 import { TwitchIrc } from '../js/connectors/twitch-irc.js';
 import { EventRouter, formatTemplate } from '../js/events.js';
-import { defaultConfig, encodeConfig, decodeConfig, applyJumpPreset, applyFadePreset, clampSpeed, SIGNATURE_LINES } from '../js/config.js';
+import { defaultConfig, encodeConfig, decodeConfig, applyJumpPreset, applyFadePreset, normalizeConfig, clampSpeed, SIGNATURE_LINES } from '../js/config.js';
 import { formatMoney } from '../js/connectors/util.js';
 import { G2p } from '../js/engine/g2p.js';
 import { MorshuMixer } from '../js/engine/morshu.js';
@@ -140,13 +140,30 @@ await test('variables are marked for the delay, but never in visible text', () =
   assert.equal(f('x{count} {user}{count} {nope}', { user: 'A', count: 0 }), 'x0 |A0');
   assert.equal(f('say {message}', { message: `a${VAR_MARK}b` }), 'say |ab');
   router.handle({ type: 'raid', platform: 'Twitch', user: 'Link', viewers: 5 });
-  assert.equal(last(), 'Link is raiding with 5 viewers! Welcome, my friends.');
+  assert.equal(last(), 'Link is raiding with 5 viewers!');
   assert.equal(said.at(-1).speech.split(VAR_MARK).length, 3);
   const r2 = new EventRouter({ speaker, persist: false });
   const c = defaultConfig();
   c.filters.censorWords = 'bad word';
   r2.setConfig(c);
   assert.deepEqual(r2.prepare(formatTemplate('a bad {message}', { message: 'word' })), { text: 'a mmm', speech: 'a mmm' });
+});
+
+await test('old default messages are updated once, edited ones are kept', () => {
+  const old = defaultConfig();
+  old.v = 1;
+  old.events.sub.communityTemplate += ' Mmm, richer.';
+  old.events.raid.template += ' Welcome, my friends.';
+  old.events.goal.hypeBegin += ' Choo choo!';
+  old.events.goal.hypeEnd = 'All aboard! Thank you, my friends!';
+  const c = normalizeConfig(JSON.parse(JSON.stringify(old)));
+  assert.equal(c.events.sub.communityTemplate, '{user} gifted {count} subs to the community!');
+  assert.equal(c.events.raid.template, '{user} is raiding with {viewers} viewers!');
+  assert.equal(c.events.goal.hypeBegin, 'A hype train has started!');
+  assert.equal(defaultConfig().events.goal.hypeEnd, 'The hype train ended at level {level}.');
+  assert.equal(c.events.goal.hypeEnd, 'All aboard! Thank you, my friends!');
+  c.events.goal.hypeBegin += ' Choo choo!'; // typed back in on purpose
+  assert.equal(normalizeConfig(c).events.goal.hypeBegin, 'A hype train has started! Choo choo!');
 });
 
 await test('every event line has its own delay', async () => {
